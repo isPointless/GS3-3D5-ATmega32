@@ -1,4 +1,4 @@
-# New firmware for the La Marzocco GS3 (pre-IoT)
+# New firmware for the La Marzocco GS3 AV (pre-IoT)
 
 Replacement firmware for the control board of the older La Marzocco **GS3 AV**: the version with
 buttons, a small two-line display and a Gicar **3D5** board. It does what the original firmware
@@ -19,8 +19,8 @@ isn't ours to share.
 - Reliable buttons: FN combinations work in any order
 - Always in standby after a power cut
 - Warm-up timer on the display
-- Steam boiler drain
-- Separate temperature control settings for each boiler
+- Steam boiler drain function
+- Separate PID temperature control settings for each boiler
 - After teaching a dose, the display shows the flowmeter count: `OK  165 ticks`
 - Test screens for the temperature and water level probes
 - A second copy of your settings, which repairs damage
@@ -30,7 +30,7 @@ All buttons and menus: [the manual](firmware/README.md).
 ## Is this for my machine?
 All of these must be true:
 - [ ] It is a GS3 **AV** (buttons), not an MP (paddle).
-- [ ] The control board says **3D5**, and the big square chip says **ATmega32**.
+- [ ] The control board says **3D5**, and the big square chip says **ATmega32**. (on the bottom)
 - [ ] The sticker on the chip starts with `3D5LUFAM`. (`3D5LUPAD` is the paddle version: stop.)
 
 Then pick your file from the [releases page](../../releases):
@@ -39,6 +39,8 @@ Then pick your file from the [releases page](../../releases):
 |---|---|
 | **Newer:** power symbol on the 3rd button | `gs3-v0.1-power-key3.hex` |
 | **Original:** power on the 6th button (hot water) | `gs3-v0.1-power-key6.hex` |
+
+Newer button stickers can be bought from La Marzocco or found on AliExpress 
 
 ## How it works
 The GS3 chip has no USB. So we use a cheap Arduino Nano as a messenger:
@@ -206,9 +208,6 @@ Most things you may want to change are in [config.h](firmware/src/config.h).
 In a simulated chip: 349 runs with broken sensors, random button presses, power
 cuts and damaged settings (no safety rule broken), and 83 runs side by side with the original. 67 of
 those matched; the other 16 are explained in [the results](firmware/test/results.txt).
-
-**Known and not solved:** if the water level probe of the steam boiler wrongly says "water", the
-boiler doesn't refill and can heat while empty. The original has the same problem.
 
 ---
 This is a hobby project. It is not made, approved or supported by La Marzocco or Gicar.
