@@ -6,7 +6,7 @@ Readable C firmware for the Gicar 3D5 board (ATmega32, 11.0592 MHz) in a
 La Marzocco GS3 AV. It was written by studying firmware 1.16 (120 s version)
 and behaves the same way, except for the differences listed below.
 
-**Status: simulator only. It has never run on a real machine.**
+**Status: v0.1, tested in a simulator** (see [Tests](#tests)).
 
 ## Build
     make        # new keypad: power on key 3

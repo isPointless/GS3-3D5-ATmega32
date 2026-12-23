@@ -4,14 +4,16 @@ Replacement firmware for the control board of the older La Marzocco **GS3 AV**: 
 buttons, a small two-line display and a Gicar **3D5** board. It does what the original firmware
 1.16 does, fixes some of its problems and adds a few things.
 
-> [!WARNING]
-> **v0.1 has never run on a real machine.** It is only tested in a simulator. A GS3 has mains
-> voltage, two heaters, pressure and boiling water. If you install this, you are the test pilot.
-> It is at your own risk.
+> [!CAUTION]
+> **This work can kill you.** A GS3 contains mains voltage, boiling water and steam under pressure.
+> Pull the mains plug before you open it. If you are not sure what you are doing, don't do it.
 >
-> **There is no way back without a copy of the original firmware.** Installing erases it, and the
-> chip is locked, so you can't make a backup first. The original isn't in this repository, because
-> it isn't ours to share.
+> Everything you do based on these instructions or this firmware is **at your own risk**. There is
+> no warranty, and the authors accept no liability for injury, damage or loss of any kind.
+
+**There is no way back without a copy of the original firmware.** Installing erases it, and the chip
+is locked, so you can't make a backup first. The original isn't in this repository, because it
+isn't ours to share.
 
 ## What you get
 - Reliable buttons: FN combinations work in any order
@@ -201,7 +203,7 @@ Most things you may want to change are in [config.h](firmware/src/config.h).
 | [firmware/docs](firmware/docs) | How the board and the probes work, and which 1.16 problems are fixed |
 
 ## How it was tested
-In a simulated chip, not on a machine: 349 runs with broken sensors, random button presses, power
+In a simulated chip: 349 runs with broken sensors, random button presses, power
 cuts and damaged settings (no safety rule broken), and 83 runs side by side with the original. 67 of
 those matched; the other 16 are explained in [the results](firmware/test/results.txt).
 
@@ -210,4 +212,6 @@ boiler doesn't refill and can heat while empty. The original has the same proble
 
 ---
 This is a hobby project. It is not made, approved or supported by La Marzocco or Gicar.
-`programmer` is the ArduinoISP example by Randall Bohn (BSD license).
+
+License: [MIT](LICENSE). Exception: `programmer/src/main.cpp` is the ArduinoISP example by Randall Bohn
+(BSD license).
