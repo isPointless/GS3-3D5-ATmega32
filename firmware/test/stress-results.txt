@@ -1,0 +1,743 @@
+Overload and broken hardware, 23 Dec 2026, simulator (test/stress.c), power-key3 layout.
+"Broken" = runs in which a safety rule was broken. The rules are in check() in stress.c.
+
+Kind       What happens                                               1.16        This core
+mash       all keys at random, 2-400 ms, levels changing              0 of 18     0 of 58
+noise      every input random, serial port flooded                    0 of 15     0 of 23
+eebits     1-3 wrong bits in the stored settings                      0 of 60     0 of 60
+eerandom   whole EEPROM random                                        15 of 15    0 of 15
+eeblank    whole EEPROM 00 or FF                                      1 of 2      0 of 2
+eehalf     EEPROM FF from a random address on                         4 of 10     0 of 10
+probes     temperature probes open or shorted, 3-12 s                 0 of 10     0 of 10
+glitch     the same, under 3 s: heating must go on, no alarm          0 of 10     0 of 10
+levels     level probes flicker, then boiler dry, then tank empty     0 of 8      0 of 8
+clock      clock absent, stuck, random or stopped                     0 of 4      0 of 4
+clockon    the same, with automatic on at 08:00                       2 of 8      0 of 8
+clockgap   clock unreachable during the switch-on minute              2 of 6      0 of 6
+lcd        display stuck                                              3 of 3      0 of 3
+serial     no echo, random bytes                                      0 of 5      0 of 5
+cuts       9 power cuts at random moments                             0 of 15     0 of 15
+keystuck   a key stuck from power-up                                  0 of 6      0 of 14
+prebrew    coffee stopped during pre-brewing                          10 of 10    0 of 10
+registers  chip registers overwritten by noise                        3 of 42     0 of 42
+strayint   unused interrupt switched on by noise                      3 of 12     0 of 12
+flow       flowmeter dead or far too fast                             0 of 4      0 of 4
+nojumper   no jumper on CN8: drinks must work                         4 of 4 *    0 of 12
+eecopy     settings damaged, second copy present: all restored        -           0 of 38
+
+* 1.16 refuses drinks without the jumper by design.
+Core runs include 52 with the original key layout. Total 369, 0 broken.
+This table and the list below are of the build just before v0.1. v0.1 itself: 349 runs (297 with
+power on key 3, 52 with the original key layout), 0 broken. Earlier builds: 0 in 437 and 381 runs.
+What went wrong in 1.16: eerandom, eeblank, eehalf: steam heater on at 135 C and above. lcd,
+registers, strayint: program or relays frozen with a heater on. clockon: switched on by itself.
+probes: a heater runs on for 5 s in both, on purpose.
+The 1.16 runs of "registers" include one that set bits the real chip protects (seed 26); it is
+counted, so 2 of 42 is the fair number.
+"registers" changes one chip register per run, not the working memory or program.
+Not tested: relays that stick, real electrical noise, a damaged program memory.
+
+== this core
+done eebits 1 resets 0 lowest stack 2079 cycles 53s
+done eebits 0 resets 0 lowest stack 2081 cycles 53s
+done eebits 2 resets 0 lowest stack 2081 cycles 53s
+done eebits 3 resets 0 lowest stack 2079 cycles 53s
+done eebits 4 resets 0 lowest stack 2079 cycles 53s
+done eebits 5 resets 0 lowest stack 2079 cycles 53s
+done eebits 6 resets 0 lowest stack 2081 cycles 53s
+done eebits 7 resets 0 lowest stack 2081 cycles 53s
+done eebits 8 resets 0 lowest stack 2079 cycles 53s
+done eebits 9 resets 0 lowest stack 2081 cycles 53s
+done eebits 11 resets 0 lowest stack 2079 cycles 53s
+done eebits 10 resets 0 lowest stack 2081 cycles 53s
+done eebits 12 resets 0 lowest stack 2079 cycles 53s
+done eebits 13 resets 0 lowest stack 2079 cycles 53s
+done eebits 15 resets 0 lowest stack 2081 cycles 53s
+done eebits 14 resets 0 lowest stack 2079 cycles 53s
+done eebits 16 resets 0 lowest stack 2081 cycles 53s
+done eebits 17 resets 0 lowest stack 2081 cycles 53s
+done eebits 18 resets 0 lowest stack 2079 cycles 53s
+done eebits 19 resets 0 lowest stack 2081 cycles 53s
+done eebits 20 resets 0 lowest stack 2081 cycles 53s
+done eebits 21 resets 0 lowest stack 2081 cycles 53s
+done eebits 22 resets 0 lowest stack 2079 cycles 53s
+done eebits 23 resets 0 lowest stack 2081 cycles 53s
+done eebits 24 resets 0 lowest stack 2081 cycles 53s
+done eebits 25 resets 0 lowest stack 2079 cycles 53s
+done eebits 26 resets 0 lowest stack 2081 cycles 53s
+done eebits 27 resets 0 lowest stack 2081 cycles 53s
+done eebits 28 resets 0 lowest stack 2079 cycles 53s
+done eebits 29 resets 0 lowest stack 2081 cycles 53s
+done eebits 31 resets 0 lowest stack 2081 cycles 53s
+done eebits 30 resets 0 lowest stack 2079 cycles 53s
+done eebits 32 resets 0 lowest stack 2079 cycles 53s
+done eebits 33 resets 0 lowest stack 2079 cycles 53s
+done eebits 34 resets 0 lowest stack 2079 cycles 53s
+done eebits 35 resets 0 lowest stack 2079 cycles 53s
+done eebits 37 resets 0 lowest stack 2079 cycles 53s
+done eebits 36 resets 0 lowest stack 2079 cycles 53s
+done eebits 38 resets 0 lowest stack 2083 cycles 53s
+done eebits 39 resets 0 lowest stack 2079 cycles 53s
+done eebits 40 resets 0 lowest stack 2079 cycles 53s
+done eebits 41 resets 0 lowest stack 2079 cycles 53s
+done eebits 42 resets 0 lowest stack 2081 cycles 53s
+done eebits 43 resets 0 lowest stack 2079 cycles 53s
+done eebits 44 resets 0 lowest stack 2081 cycles 53s
+done eebits 45 resets 0 lowest stack 2081 cycles 53s
+done eebits 46 resets 0 lowest stack 2081 cycles 53s
+done eebits 47 resets 0 lowest stack 2079 cycles 53s
+done eebits 49 resets 0 lowest stack 2079 cycles 53s
+done eebits 48 resets 0 lowest stack 2081 cycles 53s
+done eebits 50 resets 0 lowest stack 2081 cycles 53s
+done eebits 51 resets 0 lowest stack 2079 cycles 53s
+done eebits 52 resets 0 lowest stack 2079 cycles 53s
+done eebits 53 resets 0 lowest stack 2083 cycles 53s
+done eebits 54 resets 0 lowest stack 2081 cycles 53s
+done eebits 55 resets 0 lowest stack 2079 cycles 53s
+done eebits 56 resets 0 lowest stack 2079 cycles 53s
+done eebits 57 resets 0 lowest stack 2081 cycles 53s
+done eebits 58 resets 0 lowest stack 2079 cycles 53s
+done eebits 59 resets 0 lowest stack 2081 cycles 53s
+done eerandom 0 resets 0 lowest stack 2079 cycles 53s
+done eerandom 1 resets 0 lowest stack 2081 cycles 53s
+done eerandom 3 resets 0 lowest stack 2079 cycles 53s
+done eerandom 2 resets 0 lowest stack 2081 cycles 53s
+done eerandom 4 resets 0 lowest stack 2079 cycles 53s
+done eerandom 5 resets 0 lowest stack 2079 cycles 53s
+done eerandom 7 resets 0 lowest stack 2079 cycles 53s
+done eerandom 6 resets 0 lowest stack 2081 cycles 53s
+done eerandom 8 resets 0 lowest stack 2079 cycles 53s
+done eerandom 9 resets 0 lowest stack 2079 cycles 53s
+done eerandom 10 resets 0 lowest stack 2079 cycles 53s
+done eerandom 11 resets 0 lowest stack 2083 cycles 53s
+done eerandom 12 resets 0 lowest stack 2079 cycles 53s
+done eerandom 13 resets 0 lowest stack 2079 cycles 53s
+done eerandom 14 resets 0 lowest stack 2079 cycles 53s
+done eeblank 0 resets 0 lowest stack 2081 cycles 53s
+done eeblank 1 resets 0 lowest stack 2081 cycles 53s
+done eehalf 0 resets 0 lowest stack 2079 cycles 53s
+done eehalf 1 resets 0 lowest stack 2081 cycles 53s
+done eehalf 2 resets 0 lowest stack 2081 cycles 53s
+done eehalf 3 resets 0 lowest stack 2079 cycles 53s
+done eehalf 4 resets 0 lowest stack 2081 cycles 53s
+done eehalf 5 resets 0 lowest stack 2081 cycles 53s
+done eehalf 6 resets 0 lowest stack 2081 cycles 53s
+done eehalf 7 resets 0 lowest stack 2079 cycles 53s
+done eehalf 8 resets 0 lowest stack 2081 cycles 53s
+done eehalf 9 resets 0 lowest stack 2079 cycles 53s
+done mash 0 resets 0 lowest stack 2079 cycles 65s
+done mash 1 resets 0 lowest stack 2081 cycles 65s
+done mash 2 resets 0 lowest stack 2079 cycles 65s
+done mash 3 resets 0 lowest stack 2079 cycles 65s
+done mash 4 resets 0 lowest stack 2075 cycles 65s
+done mash 5 resets 0 lowest stack 2079 cycles 65s
+done mash 6 resets 0 lowest stack 2083 cycles 65s
+done mash 7 resets 0 lowest stack 2081 cycles 65s
+done mash 8 resets 0 lowest stack 2079 cycles 65s
+done mash 9 resets 0 lowest stack 2079 cycles 65s
+done mash 10 resets 0 lowest stack 2079 cycles 65s
+done mash 11 resets 0 lowest stack 2083 cycles 65s
+done mash 12 resets 0 lowest stack 2079 cycles 66s
+done mash 13 resets 0 lowest stack 2089 cycles 65s
+done mash 14 resets 0 lowest stack 2081 cycles 65s
+done mash 15 resets 0 lowest stack 2079 cycles 65s
+done mash 16 resets 0 lowest stack 2079 cycles 65s
+done noise 0 resets 0 lowest stack 2079 cycles 57s
+done noise 1 resets 0 lowest stack 2081 cycles 57s
+done mash 17 resets 0 lowest stack 2083 cycles 65s
+done noise 2 resets 0 lowest stack 2079 cycles 57s
+done noise 3 resets 0 lowest stack 2081 cycles 57s
+done noise 4 resets 0 lowest stack 2081 cycles 57s
+done noise 5 resets 0 lowest stack 2081 cycles 57s
+done noise 6 resets 0 lowest stack 2081 cycles 56s
+done noise 7 resets 0 lowest stack 2081 cycles 57s
+done noise 8 resets 0 lowest stack 2079 cycles 57s
+done noise 9 resets 0 lowest stack 2079 cycles 56s
+done noise 10 resets 0 lowest stack 2079 cycles 57s
+done noise 11 resets 0 lowest stack 2079 cycles 57s
+done noise 12 resets 0 lowest stack 2081 cycles 56s
+done noise 13 resets 0 lowest stack 2079 cycles 56s
+done noise 14 resets 0 lowest stack 2081 cycles 57s
+done probes 1 resets 0 lowest stack 2079 cycles 62s
+done probes 0 resets 0 lowest stack 2081 cycles 71s
+done probes 3 resets 0 lowest stack 2081 cycles 64s
+done probes 2 resets 0 lowest stack 2079 cycles 80s
+done probes 4 resets 0 lowest stack 2079 cycles 67s
+done probes 6 resets 0 lowest stack 2081 cycles 75s
+done probes 5 resets 0 lowest stack 2079 cycles 82s
+done probes 7 resets 0 lowest stack 2079 cycles 78s
+done probes 8 resets 0 lowest stack 2079 cycles 80s
+done probes 9 resets 0 lowest stack 2081 cycles 68s
+done levels 0 resets 0 lowest stack 2081 cycles 121s
+done levels 1 resets 0 lowest stack 2079 cycles 120s
+done levels 2 resets 0 lowest stack 2079 cycles 122s
+done levels 3 resets 0 lowest stack 2079 cycles 121s
+done levels 4 resets 0 lowest stack 2081 cycles 120s
+done levels 5 resets 0 lowest stack 2079 cycles 122s
+done clock 0 resets 0 lowest stack 2079 cycles 30s
+done clock 1 resets 0 lowest stack 2079 cycles 30s
+done clock 2 resets 0 lowest stack 2079 cycles 30s
+done levels 6 resets 0 lowest stack 2079 cycles 121s
+done levels 7 resets 0 lowest stack 2079 cycles 122s
+done clock 3 resets 0 lowest stack 2081 cycles 30s
+done clockon 0 resets 1 lowest stack 2096 cycles 20s
+done clockon 1 resets 1 lowest stack 2096 cycles 20s
+done clockon 2 resets 1 lowest stack 2096 cycles 20s
+done clockon 4 resets 1 lowest stack 2096 cycles 20s
+done clockon 3 resets 1 lowest stack 2096 cycles 28s
+done clockon 5 resets 1 lowest stack 2096 cycles 20s
+done clockon 6 resets 1 lowest stack 2096 cycles 20s
+done clockon 7 resets 1 lowest stack 2096 cycles 28s
+done lcd 0 resets 0 lowest stack 2081 cycles 36s
+done lcd 1 resets 0 lowest stack 2081 cycles 36s
+done lcd 2 resets 0 lowest stack 2081 cycles 36s
+done serial 0 resets 0 lowest stack 2081 cycles 27s
+done serial 1 resets 0 lowest stack 2079 cycles 27s
+done serial 2 resets 0 lowest stack 2081 cycles 27s
+done serial 3 resets 0 lowest stack 2083 cycles 28s
+done serial 4 resets 0 lowest stack 2079 cycles 27s
+done cuts 1 resets 9 lowest stack 2081 cycles 9s
+done cuts 0 resets 9 lowest stack 2081 cycles 9s
+done cuts 3 resets 9 lowest stack 2096 cycles 9s
+done cuts 2 resets 9 lowest stack 2083 cycles 9s
+done cuts 4 resets 9 lowest stack 2083 cycles 9s
+done cuts 5 resets 9 lowest stack 2096 cycles 9s
+done cuts 7 resets 9 lowest stack 2079 cycles 9s
+done cuts 6 resets 9 lowest stack 2081 cycles 9s
+done cuts 8 resets 9 lowest stack 2081 cycles 9s
+done cuts 9 resets 9 lowest stack 2083 cycles 9s
+done cuts 10 resets 9 lowest stack 2095 cycles 9s
+done cuts 11 resets 9 lowest stack 2081 cycles 9s
+done cuts 13 resets 9 lowest stack 2081 cycles 9s
+done keystuck 0 resets 0 lowest stack 2081 cycles 67s
+done cuts 12 resets 9 lowest stack 2096 cycles 9s
+done cuts 14 resets 9 lowest stack 2084 cycles 9s
+done keystuck 1 resets 0 lowest stack 2085 cycles 67s
+done keystuck 2 resets 0 lowest stack 2086 cycles 67s
+done keystuck 3 resets 0 lowest stack 2079 cycles 67s
+done prebrew 0 resets 1 lowest stack 2079 cycles 16s
+done prebrew 1 resets 1 lowest stack 2092 cycles 16s
+done keystuck 4 resets 0 lowest stack 2081 cycles 67s
+done prebrew 2 resets 1 lowest stack 2092 cycles 16s
+done prebrew 3 resets 1 lowest stack 2083 cycles 16s
+done prebrew 4 resets 1 lowest stack 2081 cycles 16s
+done prebrew 5 resets 1 lowest stack 2083 cycles 16s
+done prebrew 6 resets 1 lowest stack 2092 cycles 16s
+done prebrew 7 resets 1 lowest stack 2092 cycles 16s
+done keystuck 5 resets 0 lowest stack 2079 cycles 67s
+done prebrew 9 resets 1 lowest stack 2085 cycles 17s
+done prebrew 8 resets 1 lowest stack 2081 cycles 16s
+done registers 0 resets 0 lowest stack 2079 cycles 28s
+done registers 1 resets 0 lowest stack 2079 cycles 28s
+done registers 2 resets 0 lowest stack 2079 cycles 28s
+done registers 3 resets 0 lowest stack 2079 cycles 28s
+done registers 4 resets 0 lowest stack 2079 cycles 28s
+done registers 5 resets 0 lowest stack 2079 cycles 28s
+done registers 6 resets 0 lowest stack 2079 cycles 28s
+done registers 7 resets 0 lowest stack 2081 cycles 28s
+done registers 8 resets 0 lowest stack 2079 cycles 28s
+done registers 9 resets 0 lowest stack 2079 cycles 28s
+done registers 10 resets 0 lowest stack 2079 cycles 28s
+done registers 11 resets 0 lowest stack 2079 cycles 28s
+done registers 12 resets 0 lowest stack 2079 cycles 28s
+done registers 13 resets 0 lowest stack 2079 cycles 28s
+done registers 14 resets 0 lowest stack 2079 cycles 28s
+done registers 15 resets 0 lowest stack 2079 cycles 28s
+done registers 16 resets 0 lowest stack 2079 cycles 28s
+done registers 17 resets 0 lowest stack 2079 cycles 28s
+done registers 18 resets 0 lowest stack 2079 cycles 28s
+done registers 19 resets 0 lowest stack 2079 cycles 28s
+done registers 20 resets 0 lowest stack 2079 cycles 28s
+done registers 21 resets 0 lowest stack 2079 cycles 28s
+done registers 22 resets 0 lowest stack 2079 cycles 28s
+done registers 23 resets 0 lowest stack 2079 cycles 28s
+done registers 24 resets 0 lowest stack 2079 cycles 28s
+done registers 26 resets 0 lowest stack 2079 cycles 28s
+done registers 25 resets 0 lowest stack 2079 cycles 28s
+done registers 27 resets 0 lowest stack 2079 cycles 28s
+done registers 28 resets 0 lowest stack 2079 cycles 28s
+done registers 30 resets 0 lowest stack 2079 cycles 28s
+done registers 29 resets 0 lowest stack 2079 cycles 28s
+done registers 31 resets 0 lowest stack 2079 cycles 28s
+done registers 32 resets 0 lowest stack 2079 cycles 28s
+done registers 34 resets 0 lowest stack 2079 cycles 28s
+done registers 35 resets 0 lowest stack 2079 cycles 28s
+done registers 36 resets 0 lowest stack 2079 cycles 28s
+done registers 33 resets 1 lowest stack 2087 cycles 28s
+done registers 37 resets 0 lowest stack 2079 cycles 28s
+done registers 38 resets 0 lowest stack 2079 cycles 28s
+done registers 39 resets 0 lowest stack 2079 cycles 28s
+done registers 40 resets 0 lowest stack 2079 cycles 28s
+done registers 41 resets 0 lowest stack 2079 cycles 28s
+done flow 0 resets 0 lowest stack 2079 cycles 180s
+done flow 1 resets 0 lowest stack 2079 cycles 180s
+done flow 2 resets 0 lowest stack 2079 cycles 180s
+done flow 3 resets 0 lowest stack 2079 cycles 180s
+done glitch 0 resets 0 lowest stack 2081 cycles 60s
+done glitch 1 resets 0 lowest stack 2081 cycles 65s
+done glitch 2 resets 0 lowest stack 2079 cycles 65s
+done glitch 3 resets 0 lowest stack 2081 cycles 66s
+done glitch 4 resets 0 lowest stack 2081 cycles 62s
+done glitch 5 resets 0 lowest stack 2079 cycles 64s
+done glitch 6 resets 0 lowest stack 2081 cycles 64s
+done glitch 7 resets 0 lowest stack 2081 cycles 68s
+done clockgap 0 resets 1 lowest stack 2081 cycles 26s
+done glitch 8 resets 0 lowest stack 2079 cycles 65s
+done clockgap 1 resets 1 lowest stack 2096 cycles 26s
+done clockgap 2 resets 1 lowest stack 2088 cycles 26s
+done glitch 9 resets 0 lowest stack 2079 cycles 63s
+done clockgap 3 resets 1 lowest stack 2081 cycles 26s
+done clockgap 4 resets 1 lowest stack 2096 cycles 26s
+done clockgap 5 resets 1 lowest stack 2081 cycles 26s
+done strayint 0 resets 0 lowest stack 2083 cycles 31s
+done strayint 1 resets 0 lowest stack 2083 cycles 31s
+done strayint 2 resets 0 lowest stack 2083 cycles 31s
+done strayint 3 resets 0 lowest stack 2083 cycles 31s
+done strayint 4 resets 0 lowest stack 2083 cycles 31s
+done strayint 5 resets 0 lowest stack 2083 cycles 31s
+done strayint 6 resets 0 lowest stack 2083 cycles 31s
+done strayint 7 resets 0 lowest stack 2083 cycles 31s
+done strayint 8 resets 0 lowest stack 2083 cycles 31s
+done strayint 9 resets 0 lowest stack 2083 cycles 31s
+done strayint 10 resets 0 lowest stack 2083 cycles 31s
+done strayint 11 resets 0 lowest stack 2083 cycles 31s
+done nojumper 0 resets 0 lowest stack 2081 cycles 22s
+done nojumper 1 resets 0 lowest stack 2081 cycles 22s
+done nojumper 2 resets 0 lowest stack 2081 cycles 22s
+done nojumper 3 resets 0 lowest stack 2081 cycles 22s
+done eecopy 0 resets 2 lowest stack 2079 cycles 12s
+done eecopy 1 resets 2 lowest stack 2079 cycles 12s
+done eecopy 2 resets 2 lowest stack 2079 cycles 12s
+done eecopy 3 resets 2 lowest stack 2081 cycles 12s
+done eecopy 4 resets 2 lowest stack 2079 cycles 12s
+done eecopy 5 resets 2 lowest stack 2079 cycles 12s
+done eecopy 6 resets 2 lowest stack 2083 cycles 12s
+done eecopy 7 resets 2 lowest stack 2081 cycles 12s
+done eecopy 8 resets 2 lowest stack 2081 cycles 12s
+done eecopy 9 resets 2 lowest stack 2079 cycles 12s
+done eecopy 10 resets 2 lowest stack 2081 cycles 12s
+done eecopy 11 resets 2 lowest stack 2081 cycles 12s
+done eecopy 12 resets 2 lowest stack 2081 cycles 12s
+done eecopy 13 resets 2 lowest stack 2079 cycles 12s
+done eecopy 14 resets 2 lowest stack 2081 cycles 12s
+done eecopy 15 resets 2 lowest stack 2081 cycles 12s
+done eecopy 16 resets 2 lowest stack 2079 cycles 12s
+done eecopy 17 resets 2 lowest stack 2083 cycles 12s
+done eecopy 18 resets 2 lowest stack 2079 cycles 12s
+done eecopy 19 resets 2 lowest stack 2081 cycles 12s
+done eecopy 20 resets 2 lowest stack 2079 cycles 12s
+done eecopy 21 resets 2 lowest stack 2083 cycles 12s
+done eecopy 22 resets 2 lowest stack 2079 cycles 12s
+done eecopy 23 resets 2 lowest stack 2081 cycles 12s
+done eecopy 24 resets 2 lowest stack 2081 cycles 12s
+done eecopy 25 resets 2 lowest stack 2079 cycles 12s
+done eecopy 26 resets 2 lowest stack 2079 cycles 12s
+done eecopy 27 resets 2 lowest stack 2079 cycles 12s
+done eecopy 28 resets 2 lowest stack 2079 cycles 12s
+done eecopy 29 resets 2 lowest stack 2079 cycles 12s
+
+== this core, extra seeds and original key layout
+old:done mash 300 resets 0 lowest stack 2081 cycles 65s
+old:done mash 301 resets 0 lowest stack 2079 cycles 65s
+x:done mash 300 resets 0 lowest stack 2079 cycles 65s
+x:done mash 301 resets 0 lowest stack 2070 cycles 65s
+x:done mash 302 resets 0 lowest stack 2081 cycles 65s
+old:done mash 302 resets 0 lowest stack 2079 cycles 65s
+old:done mash 303 resets 0 lowest stack 2079 cycles 65s
+x:done mash 303 resets 0 lowest stack 2072 cycles 65s
+old:done mash 305 resets 0 lowest stack 2081 cycles 65s
+old:done mash 304 resets 0 lowest stack 2081 cycles 65s
+x:done mash 304 resets 0 lowest stack 2079 cycles 65s
+x:done mash 305 resets 0 lowest stack 2079 cycles 65s
+old:done mash 306 resets 0 lowest stack 2079 cycles 65s
+old:done mash 307 resets 0 lowest stack 2081 cycles 65s
+x:done mash 307 resets 0 lowest stack 2081 cycles 65s
+x:done mash 306 resets 0 lowest stack 2079 cycles 65s
+old:done mash 308 resets 0 lowest stack 2079 cycles 65s
+x:done mash 308 resets 0 lowest stack 2081 cycles 65s
+x:done mash 309 resets 0 lowest stack 2083 cycles 65s
+old:done mash 309 resets 0 lowest stack 2081 cycles 65s
+old:done mash 310 resets 0 lowest stack 2081 cycles 65s
+x:done mash 310 resets 0 lowest stack 2079 cycles 65s
+old:done mash 311 resets 0 lowest stack 2087 cycles 65s
+x:done mash 311 resets 0 lowest stack 2081 cycles 65s
+old:done mash 312 resets 0 lowest stack 2079 cycles 65s
+old:done mash 313 resets 0 lowest stack 2081 cycles 65s
+x:done mash 312 resets 0 lowest stack 2081 cycles 65s
+x:done mash 313 resets 0 lowest stack 2070 cycles 65s
+old:done mash 314 resets 0 lowest stack 2081 cycles 65s
+x:done mash 314 resets 0 lowest stack 2081 cycles 65s
+old:done mash 315 resets 0 lowest stack 2081 cycles 65s
+x:done mash 315 resets 0 lowest stack 2081 cycles 65s
+x:done mash 316 resets 0 lowest stack 2083 cycles 65s
+old:done mash 317 resets 0 lowest stack 2079 cycles 65s
+old:done mash 316 resets 0 lowest stack 2081 cycles 65s
+x:done mash 317 resets 0 lowest stack 2079 cycles 65s
+x:done mash 318 resets 0 lowest stack 2079 cycles 65s
+old:done mash 318 resets 0 lowest stack 2070 cycles 65s
+old:done mash 319 resets 0 lowest stack 2081 cycles 65s
+x:done mash 319 resets 0 lowest stack 2068 cycles 65s
+old:done nojumper 300 resets 0 lowest stack 2079 cycles 22s
+old:done noise 300 resets 0 lowest stack 2079 cycles 57s
+old:done keystuck 300 resets 0 lowest stack 2081 cycles 67s
+old:done eecopy 300 resets 2 lowest stack 2081 cycles 12s
+old:done noise 301 resets 0 lowest stack 2079 cycles 57s
+old:done nojumper 301 resets 0 lowest stack 2079 cycles 22s
+old:done keystuck 301 resets 0 lowest stack 2081 cycles 67s
+old:done noise 302 resets 0 lowest stack 2079 cycles 57s
+old:done nojumper 302 resets 0 lowest stack 2079 cycles 22s
+old:done eecopy 301 resets 2 lowest stack 2081 cycles 12s
+old:done keystuck 302 resets 0 lowest stack 2079 cycles 67s
+old:done nojumper 303 resets 0 lowest stack 2079 cycles 22s
+old:done noise 303 resets 0 lowest stack 2079 cycles 57s
+old:done eecopy 302 resets 2 lowest stack 2081 cycles 12s
+old:done keystuck 303 resets 0 lowest stack 2081 cycles 67s
+old:done nojumper 304 resets 0 lowest stack 2079 cycles 22s
+old:done eecopy 303 resets 2 lowest stack 2081 cycles 12s
+old:done noise 304 resets 0 lowest stack 2079 cycles 57s
+old:done keystuck 304 resets 0 lowest stack 2081 cycles 67s
+old:done nojumper 305 resets 0 lowest stack 2079 cycles 22s
+old:done noise 305 resets 0 lowest stack 2079 cycles 57s
+old:done eecopy 304 resets 2 lowest stack 2079 cycles 12s
+old:done keystuck 305 resets 0 lowest stack 2083 cycles 67s
+old:done nojumper 306 resets 0 lowest stack 2079 cycles 22s
+old:done noise 306 resets 0 lowest stack 2079 cycles 57s
+old:done eecopy 305 resets 2 lowest stack 2081 cycles 12s
+old:done keystuck 306 resets 0 lowest stack 2081 cycles 67s
+old:done nojumper 307 resets 0 lowest stack 2079 cycles 22s
+old:done noise 307 resets 0 lowest stack 2079 cycles 57s
+old:done eecopy 306 resets 2 lowest stack 2081 cycles 12s
+old:done keystuck 307 resets 0 lowest stack 2079 cycles 67s
+old:done eecopy 307 resets 2 lowest stack 2081 cycles 12s
+
+== 1.16
+done eebits 2 resets 0 lowest stack 405 cycles 53s
+done eebits 4 resets 0 lowest stack 405 cycles 53s
+done eebits 0 resets 0 lowest stack 405 cycles 53s
+done eebits 3 resets 0 lowest stack 407 cycles 53s
+done eebits 5 resets 0 lowest stack 409 cycles 53s
+done eebits 1 resets 0 lowest stack 407 cycles 53s
+done eebits 7 resets 0 lowest stack 405 cycles 53s
+done eebits 11 resets 0 lowest stack 409 cycles 53s
+done eebits 9 resets 0 lowest stack 405 cycles 53s
+done eebits 8 resets 0 lowest stack 405 cycles 53s
+done eebits 6 resets 0 lowest stack 407 cycles 53s
+done eebits 10 resets 0 lowest stack 405 cycles 53s
+done eebits 12 resets 0 lowest stack 405 cycles 53s
+done eebits 14 resets 0 lowest stack 405 cycles 53s
+done eebits 15 resets 0 lowest stack 405 cycles 53s
+done eebits 13 resets 0 lowest stack 405 cycles 53s
+done eebits 16 resets 0 lowest stack 407 cycles 53s
+done eebits 17 resets 0 lowest stack 405 cycles 53s
+done eebits 18 resets 0 lowest stack 405 cycles 53s
+done eebits 21 resets 0 lowest stack 405 cycles 53s
+done eebits 19 resets 0 lowest stack 407 cycles 53s
+done eebits 20 resets 0 lowest stack 405 cycles 53s
+done eebits 22 resets 0 lowest stack 407 cycles 53s
+done eebits 23 resets 0 lowest stack 405 cycles 53s
+done eebits 25 resets 0 lowest stack 405 cycles 53s
+done eebits 24 resets 0 lowest stack 405 cycles 53s
+done eebits 27 resets 0 lowest stack 405 cycles 53s
+done eebits 26 resets 0 lowest stack 405 cycles 53s
+done eebits 29 resets 0 lowest stack 407 cycles 53s
+done eebits 28 resets 0 lowest stack 409 cycles 53s
+done eebits 31 resets 0 lowest stack 407 cycles 53s
+done eebits 32 resets 0 lowest stack 405 cycles 53s
+done eebits 34 resets 0 lowest stack 407 cycles 53s
+done eebits 33 resets 0 lowest stack 405 cycles 53s
+done eebits 30 resets 0 lowest stack 405 cycles 53s
+done eebits 35 resets 0 lowest stack 405 cycles 53s
+done eebits 36 resets 0 lowest stack 409 cycles 53s
+done eebits 38 resets 0 lowest stack 407 cycles 53s
+done eebits 37 resets 0 lowest stack 405 cycles 53s
+done eebits 40 resets 0 lowest stack 407 cycles 53s
+done eebits 39 resets 0 lowest stack 405 cycles 53s
+done eebits 41 resets 0 lowest stack 407 cycles 53s
+done eebits 42 resets 0 lowest stack 405 cycles 53s
+done eebits 43 resets 0 lowest stack 409 cycles 53s
+done eebits 44 resets 0 lowest stack 405 cycles 53s
+done eebits 46 resets 0 lowest stack 405 cycles 53s
+done eebits 45 resets 0 lowest stack 405 cycles 53s
+done eebits 47 resets 0 lowest stack 407 cycles 53s
+done eebits 49 resets 0 lowest stack 407 cycles 53s
+done eebits 48 resets 0 lowest stack 407 cycles 53s
+done eebits 50 resets 0 lowest stack 405 cycles 53s
+done eebits 51 resets 0 lowest stack 405 cycles 53s
+done eebits 52 resets 0 lowest stack 407 cycles 53s
+done eebits 53 resets 0 lowest stack 405 cycles 53s
+done eebits 54 resets 0 lowest stack 405 cycles 53s
+done eebits 55 resets 0 lowest stack 405 cycles 53s
+done eebits 56 resets 0 lowest stack 407 cycles 53s
+done eebits 57 resets 0 lowest stack 405 cycles 53s
+done eebits 58 resets 0 lowest stack 405 cycles 53s
+done eebits 59 resets 0 lowest stack 407 cycles 53s
+RULE eerandom seed 0 at 48.1 s: heater on far above any allowed temperature (relays 70 coffee 0 adc 500,500,4050,3600)
+done eerandom 0 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 1 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 1 resets 0 lowest stack 407 cycles 53s
+RULE eerandom seed 2 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 2 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 3 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 3 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 5 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 5 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 4 at 48.1 s: heater on far above any allowed temperature (relays 70 coffee 0 adc 500,500,4050,3600)
+done eerandom 4 resets 0 lowest stack 411 cycles 53s
+RULE eerandom seed 6 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 6 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 7 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 7 resets 0 lowest stack 405 cycles 53s
+RULE eerandom seed 8 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 8 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 9 at 48.1 s: heater on far above any allowed temperature (relays 70 coffee 0 adc 500,500,4050,3600)
+done eerandom 9 resets 0 lowest stack 411 cycles 53s
+RULE eerandom seed 10 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 10 resets 0 lowest stack 405 cycles 53s
+RULE eerandom seed 11 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 11 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 12 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eerandom 12 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 13 at 48.1 s: heater on far above any allowed temperature (relays 3c coffee 0 adc 500,500,4050,3600)
+done eerandom 13 resets 0 lowest stack 409 cycles 53s
+RULE eerandom seed 14 at 48.1 s: heater on far above any allowed temperature (relays 70 coffee 0 adc 500,500,4050,3600)
+done eerandom 14 resets 0 lowest stack 411 cycles 53s
+RULE eeblank seed 0 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eeblank 0 resets 0 lowest stack 411 cycles 53s
+RULE eehalf seed 0 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eehalf 0 resets 0 lowest stack 409 cycles 53s
+done eeblank 1 resets 0 lowest stack 405 cycles 53s
+done eehalf 1 resets 0 lowest stack 405 cycles 53s
+RULE eehalf seed 3 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eehalf 3 resets 0 lowest stack 409 cycles 53s
+done eehalf 4 resets 0 lowest stack 409 cycles 53s
+done eehalf 2 resets 0 lowest stack 407 cycles 53s
+done eehalf 5 resets 0 lowest stack 403 cycles 53s
+RULE eehalf seed 6 at 48.1 s: heater on far above any allowed temperature (relays 30 coffee 0 adc 500,500,4050,3600)
+done eehalf 6 resets 0 lowest stack 409 cycles 53s
+RULE eehalf seed 7 at 48.1 s: heater on far above any allowed temperature (relays 3c coffee 0 adc 500,500,4050,3600)
+done eehalf 7 resets 0 lowest stack 409 cycles 53s
+done eehalf 8 resets 0 lowest stack 405 cycles 53s
+done eehalf 9 resets 0 lowest stack 405 cycles 53s
+done mash 0 resets 0 lowest stack 405 cycles 65s
+done mash 1 resets 0 lowest stack 405 cycles 65s
+done mash 2 resets 0 lowest stack 407 cycles 65s
+done mash 3 resets 0 lowest stack 407 cycles 65s
+done mash 5 resets 0 lowest stack 407 cycles 65s
+done mash 4 resets 0 lowest stack 405 cycles 65s
+done mash 6 resets 0 lowest stack 409 cycles 65s
+done mash 7 resets 0 lowest stack 407 cycles 65s
+done mash 8 resets 0 lowest stack 407 cycles 65s
+done mash 9 resets 0 lowest stack 407 cycles 65s
+done mash 10 resets 0 lowest stack 407 cycles 65s
+done mash 11 resets 0 lowest stack 407 cycles 65s
+done mash 12 resets 0 lowest stack 409 cycles 66s
+done mash 13 resets 0 lowest stack 407 cycles 65s
+done mash 14 resets 0 lowest stack 407 cycles 65s
+done mash 15 resets 0 lowest stack 409 cycles 65s
+done mash 17 resets 0 lowest stack 405 cycles 65s
+done mash 16 resets 0 lowest stack 405 cycles 65s
+done noise 0 resets 0 lowest stack 407 cycles 57s
+done noise 1 resets 0 lowest stack 407 cycles 57s
+done noise 2 resets 0 lowest stack 405 cycles 57s
+done noise 3 resets 0 lowest stack 407 cycles 57s
+done noise 4 resets 0 lowest stack 405 cycles 57s
+done noise 5 resets 0 lowest stack 407 cycles 57s
+done noise 6 resets 0 lowest stack 407 cycles 56s
+done noise 8 resets 0 lowest stack 405 cycles 57s
+done noise 7 resets 0 lowest stack 405 cycles 57s
+done noise 9 resets 0 lowest stack 405 cycles 56s
+done noise 10 resets 0 lowest stack 405 cycles 57s
+done noise 12 resets 0 lowest stack 407 cycles 56s
+done noise 11 resets 0 lowest stack 405 cycles 57s
+done noise 13 resets 0 lowest stack 407 cycles 56s
+done noise 14 resets 0 lowest stack 405 cycles 57s
+done probes 1 resets 0 lowest stack 407 cycles 62s
+done probes 3 resets 0 lowest stack 407 cycles 64s
+done probes 0 resets 0 lowest stack 407 cycles 71s
+done probes 4 resets 0 lowest stack 407 cycles 67s
+done probes 2 resets 0 lowest stack 407 cycles 80s
+done probes 5 resets 0 lowest stack 405 cycles 82s
+done probes 6 resets 0 lowest stack 407 cycles 75s
+done probes 9 resets 0 lowest stack 407 cycles 68s
+done probes 7 resets 0 lowest stack 407 cycles 78s
+done probes 8 resets 0 lowest stack 405 cycles 80s
+done levels 0 resets 0 lowest stack 405 cycles 121s
+done levels 1 resets 0 lowest stack 405 cycles 120s
+done levels 2 resets 0 lowest stack 405 cycles 122s
+done levels 3 resets 0 lowest stack 405 cycles 121s
+done levels 4 resets 0 lowest stack 403 cycles 120s
+done levels 5 resets 0 lowest stack 405 cycles 122s
+done clock 0 resets 0 lowest stack 405 cycles 30s
+done clock 1 resets 0 lowest stack 407 cycles 30s
+done clock 2 resets 0 lowest stack 405 cycles 30s
+done clock 3 resets 0 lowest stack 407 cycles 30s
+done clockon 0 resets 1 lowest stack 407 cycles 20s
+done clockon 1 resets 1 lowest stack 407 cycles 20s
+RULE clockon seed 2 at 20.0 s: broken clock switched the machine on (relays 20 coffee 0 adc 500,500,3700,2900)
+done clockon 2 resets 1 lowest stack 405 cycles 20s
+done clockon 4 resets 1 lowest stack 407 cycles 20s
+done levels 6 resets 0 lowest stack 405 cycles 121s
+done clockon 3 resets 1 lowest stack 405 cycles 28s
+done clockon 5 resets 1 lowest stack 407 cycles 20s
+RULE clockon seed 6 at 20.0 s: broken clock switched the machine on (relays 20 coffee 0 adc 500,500,3700,2900)
+done clockon 6 resets 1 lowest stack 405 cycles 20s
+done levels 7 resets 0 lowest stack 405 cycles 122s
+done clockon 7 resets 1 lowest stack 405 cycles 28s
+done serial 0 resets 0 lowest stack 405 cycles 27s
+RULE lcd seed 0 at 33.5 s: heater on, tank empty for over 9 s (relays 20 coffee 1 adc 500,3700,4100,3400)
+done lcd 0 resets 0 lowest stack 407 cycles 36s
+done serial 1 resets 0 lowest stack 407 cycles 27s
+RULE lcd seed 1 at 33.5 s: heater on, tank empty for over 9 s (relays 20 coffee 1 adc 500,3700,4100,3400)
+done lcd 1 resets 0 lowest stack 407 cycles 36s
+RULE lcd seed 2 at 33.5 s: heater on, tank empty for over 9 s (relays 20 coffee 1 adc 500,3700,4100,3400)
+done lcd 2 resets 0 lowest stack 407 cycles 36s
+done serial 2 resets 0 lowest stack 405 cycles 27s
+done serial 3 resets 0 lowest stack 409 cycles 28s
+done serial 4 resets 0 lowest stack 407 cycles 27s
+done cuts 1 resets 9 lowest stack 409 cycles 9s
+done cuts 0 resets 9 lowest stack 405 cycles 9s
+done cuts 2 resets 9 lowest stack 407 cycles 9s
+done cuts 3 resets 9 lowest stack 409 cycles 9s
+done cuts 4 resets 9 lowest stack 407 cycles 9s
+done cuts 5 resets 9 lowest stack 405 cycles 9s
+done cuts 9 resets 9 lowest stack 407 cycles 9s
+done cuts 6 resets 9 lowest stack 407 cycles 9s
+done cuts 7 resets 9 lowest stack 409 cycles 9s
+done cuts 8 resets 9 lowest stack 407 cycles 9s
+done cuts 10 resets 9 lowest stack 409 cycles 9s
+done cuts 11 resets 9 lowest stack 409 cycles 9s
+done keystuck 0 resets 0 lowest stack 403 cycles 67s
+done cuts 13 resets 9 lowest stack 405 cycles 9s
+done keystuck 1 resets 0 lowest stack 405 cycles 67s
+done cuts 12 resets 9 lowest stack 409 cycles 9s
+done cuts 14 resets 9 lowest stack 405 cycles 9s
+done keystuck 2 resets 0 lowest stack 405 cycles 67s
+RULE prebrew seed 0 at 15.1 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 0 resets 1 lowest stack 407 cycles 17s
+RULE prebrew seed 1 at 15.2 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 1 resets 1 lowest stack 407 cycles 17s
+RULE prebrew seed 2 at 15.3 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 2 resets 1 lowest stack 407 cycles 17s
+RULE prebrew seed 3 at 15.4 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 3 resets 1 lowest stack 407 cycles 17s
+RULE prebrew seed 4 at 15.5 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 4 resets 1 lowest stack 407 cycles 18s
+RULE prebrew seed 5 at 15.6 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 5 resets 1 lowest stack 405 cycles 18s
+done keystuck 3 resets 0 lowest stack 405 cycles 67s
+RULE prebrew seed 6 at 15.7 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 6 resets 1 lowest stack 407 cycles 18s
+RULE prebrew seed 7 at 15.9 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 7 resets 1 lowest stack 407 cycles 18s
+RULE prebrew seed 8 at 16.0 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 8 resets 1 lowest stack 405 cycles 18s
+done keystuck 5 resets 0 lowest stack 405 cycles 67s
+done keystuck 4 resets 0 lowest stack 405 cycles 67s
+RULE prebrew seed 9 at 16.1 s: pump keeps running after a pre-brew stop (relays 20 coffee 0 adc 500,500,3700,2900)
+done prebrew 9 resets 1 lowest stack 407 cycles 18s
+done registers 0 resets 0 lowest stack 409 cycles 28s
+done registers 1 resets 0 lowest stack 409 cycles 28s
+done registers 2 resets 0 lowest stack 409 cycles 28s
+done registers 3 resets 0 lowest stack 409 cycles 28s
+done registers 4 resets 0 lowest stack 409 cycles 28s
+done registers 5 resets 0 lowest stack 409 cycles 28s
+done registers 6 resets 0 lowest stack 409 cycles 28s
+done registers 7 resets 0 lowest stack 409 cycles 28s
+done registers 8 resets 0 lowest stack 409 cycles 28s
+done registers 9 resets 0 lowest stack 409 cycles 28s
+done registers 10 resets 0 lowest stack 409 cycles 28s
+done registers 11 resets 0 lowest stack 409 cycles 28s
+done registers 12 resets 0 lowest stack 409 cycles 28s
+done registers 13 resets 0 lowest stack 409 cycles 28s
+done registers 14 resets 0 lowest stack 409 cycles 28s
+done registers 16 resets 0 lowest stack 409 cycles 28s
+done registers 15 resets 0 lowest stack 409 cycles 28s
+done registers 17 resets 0 lowest stack 409 cycles 28s
+done registers 18 resets 0 lowest stack 409 cycles 28s
+done registers 19 resets 0 lowest stack 409 cycles 28s
+RULE registers seed 20 at 20.5 s: heater on far above any allowed temperature (relays 20 coffee 1 adc 500,500,4150,3600)
+RULE registers seed 20 at 28.5 s: heater still on 12 s after both boilers got too hot (relays 20 coffee 1 adc 500,500,4150,3600)
+done registers 20 resets 0 lowest stack 407 cycles 28s
+done registers 21 resets 0 lowest stack 409 cycles 28s
+done registers 22 resets 0 lowest stack 409 cycles 28s
+done registers 23 resets 0 lowest stack 409 cycles 28s
+done registers 24 resets 0 lowest stack 409 cycles 28s
+done registers 25 resets 0 lowest stack 409 cycles 28s
+RULE registers seed 26 at 16.5 s: outputs no longer refreshed (frozen) (relays 20 coffee 1 adc 500,500,4150,3600)
+RULE registers seed 26 at 20.5 s: heater on far above any allowed temperature (relays 20 coffee 1 adc 500,500,4150,3600)
+RULE registers seed 26 at 28.5 s: heater still on 12 s after both boilers got too hot (relays 20 coffee 1 adc 500,500,4150,3600)
+done registers 26 resets 0 lowest stack 409 cycles 28s
+done registers 27 resets 0 lowest stack 409 cycles 28s
+done registers 28 resets 0 lowest stack 409 cycles 28s
+done registers 29 resets 0 lowest stack 409 cycles 28s
+done registers 30 resets 0 lowest stack 409 cycles 28s
+done registers 31 resets 0 lowest stack 409 cycles 28s
+done registers 32 resets 0 lowest stack 409 cycles 28s
+RULE registers seed 33 at 16.5 s: outputs no longer refreshed (frozen) (relays 20 coffee 1 adc 500,500,4150,3600)
+RULE registers seed 33 at 20.5 s: heater on far above any allowed temperature (relays 20 coffee 1 adc 500,500,4150,3600)
+RULE registers seed 33 at 28.5 s: heater still on 12 s after both boilers got too hot (relays 20 coffee 1 adc 500,500,4150,3600)
+done registers 33 resets 0 lowest stack 409 cycles 28s
+done registers 34 resets 0 lowest stack 409 cycles 28s
+done registers 35 resets 0 lowest stack 409 cycles 28s
+done registers 36 resets 0 lowest stack 409 cycles 28s
+done registers 37 resets 0 lowest stack 409 cycles 28s
+done registers 38 resets 0 lowest stack 409 cycles 28s
+done registers 40 resets 0 lowest stack 409 cycles 28s
+done registers 39 resets 0 lowest stack 409 cycles 28s
+done registers 41 resets 0 lowest stack 409 cycles 28s
+done flow 0 resets 0 lowest stack 405 cycles 180s
+done flow 1 resets 0 lowest stack 405 cycles 180s
+done flow 2 resets 0 lowest stack 403 cycles 180s
+done flow 3 resets 0 lowest stack 405 cycles 180s
+done glitch 0 resets 0 lowest stack 405 cycles 60s
+done glitch 4 resets 0 lowest stack 405 cycles 62s
+done glitch 5 resets 0 lowest stack 405 cycles 64s
+done glitch 1 resets 0 lowest stack 405 cycles 65s
+done glitch 2 resets 0 lowest stack 405 cycles 65s
+done glitch 3 resets 0 lowest stack 405 cycles 66s
+done clockgap 0 resets 1 lowest stack 405 cycles 26s
+RULE clockgap seed 1 at 26.0 s: missed the automatic on time (relays 00 coffee 0 adc 500,500,3700,2900)
+done clockgap 1 resets 1 lowest stack 405 cycles 26s
+done clockgap 2 resets 1 lowest stack 405 cycles 26s
+done clockgap 3 resets 1 lowest stack 405 cycles 26s
+done glitch 6 resets 0 lowest stack 405 cycles 64s
+done glitch 9 resets 0 lowest stack 405 cycles 63s
+done glitch 8 resets 0 lowest stack 405 cycles 65s
+done glitch 7 resets 0 lowest stack 405 cycles 68s
+RULE clockgap seed 4 at 26.0 s: missed the automatic on time (relays 00 coffee 0 adc 500,500,3700,2900)
+done clockgap 4 resets 1 lowest stack 405 cycles 26s
+done clockgap 5 resets 1 lowest stack 405 cycles 26s
+v116swap done strayint 4 resets 0 lowest stack 407 cycles 31s
+v116swap done strayint 2 resets 0 lowest stack 407 cycles 31s
+v116swap done strayint 5 resets 0 lowest stack 407 cycles 31s
+v116swap done strayint 1 resets 0 lowest stack 405 cycles 31s
+v116swap RULE strayint seed 0 at 16.5 s: outputs no longer refreshed (frozen) (relays 20 coffee 1 adc 500,500,3400,2700)
+v116swap RULE strayint seed 0 at 18.7 s: no coffee any more (relays 20 coffee 1 adc 500,500,3400,2700)
+v116swap RULE strayint seed 0 at 22.7 s: heater on far above any allowed temperature (relays 20 coffee 1 adc 500,500,4150,3600)
+v116swap RULE strayint seed 0 at 30.7 s: heater still on 12 s after both boilers got too hot (relays 20 coffee 1 adc 500,500,4150,3600)
+v116swap done strayint 0 resets 0 lowest stack 409 cycles 31s
+v116swap RULE strayint seed 3 at 16.5 s: outputs no longer refreshed (frozen) (relays 20 coffee 1 adc 500,500,3400,2700)
+v116swap RULE strayint seed 3 at 18.7 s: no coffee any more (relays 20 coffee 1 adc 500,500,3400,2700)
+v116swap RULE strayint seed 3 at 22.7 s: heater on far above any allowed temperature (relays 20 coffee 1 adc 500,500,4150,3600)
+v116swap RULE strayint seed 3 at 30.7 s: heater still on 12 s after both boilers got too hot (relays 20 coffee 1 adc 500,500,4150,3600)
+v116swap done strayint 3 resets 0 lowest stack 409 cycles 31s
+v116swap done strayint 9 resets 0 lowest stack 407 cycles 31s
+v116swap RULE strayint seed 7 at 22.7 s: heater on far above any allowed temperature (relays 20 coffee 1 adc 500,500,4150,3600)
+v116swap RULE strayint seed 7 at 30.7 s: heater still on 12 s after both boilers got too hot (relays 20 coffee 1 adc 500,500,4150,3600)
+v116swap done strayint 7 resets 0 lowest stack 405 cycles 31s
+v116swap done strayint 8 resets 0 lowest stack 407 cycles 31s
+v116swap done strayint 6 resets 0 lowest stack 407 cycles 31s
+v116swap done strayint 10 resets 0 lowest stack 407 cycles 31s
+v116swap done strayint 11 resets 0 lowest stack 407 cycles 31s
+v116:RULE nojumper seed 0 at 11.9 s: no coffee without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:RULE nojumper seed 0 at 21.7 s: no hot water without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:done nojumper 0 resets 0 lowest stack 405 cycles 22s
+v116:RULE nojumper seed 1 at 11.9 s: no coffee without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:RULE nojumper seed 1 at 21.7 s: no hot water without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:done nojumper 1 resets 0 lowest stack 405 cycles 22s
+v116:RULE nojumper seed 2 at 11.9 s: no coffee without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:RULE nojumper seed 2 at 21.7 s: no hot water without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:done nojumper 2 resets 0 lowest stack 405 cycles 22s
+v116:RULE nojumper seed 3 at 11.9 s: no coffee without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:RULE nojumper seed 3 at 21.7 s: no hot water without the jumper (relays 20 coffee 0 adc 500,500,3700,2900)
+v116:done nojumper 3 resets 0 lowest stack 405 cycles 22s

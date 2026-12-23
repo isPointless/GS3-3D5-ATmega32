@@ -1,0 +1,16 @@
+# Original La Marzocco / Gicar firmware and anything taken from it. Not ours to share.
+/original/
+3d5*.hex
+3d5*.bin
+3d5*.lst
+/firmware/src/io/temperature_table.h
+# Reads of your own chip
+backup/
+*.eep
+
+# Builds and editor files
+.pio/
+build/
+.vscode/
+.DS_Store
+__pycache__/

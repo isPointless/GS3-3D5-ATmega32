@@ -1,0 +1,119 @@
+Comparison with 1.16, 23 Dec 2026, core built with "make as116", new simavr on macOS.
+Scenario, machine time, and outputs that differed by more than 200 ms.
+v0.1 was compared again after the list below was made: the same runs match and differ (67 of 83).
+Runs no longer stop where 1.16 opens its user menu; the core has that menu now.
+
+Explained differences:
+  probes, fahrenheit  coffee heater switches 300 ms apart, once
+  steamlimits         holding a key gave one repeat step more (EEPROM 0x36: low byte 236 against 238)
+  autoonoff           clock schedule acted 410 ms apart
+  lcdstuck            on purpose: 1.16 freezes with the steam heater on, the core keeps regulating
+  fuzz 217, 219       1.16 reads its probes every 20 ms while coffee flows, 25 ms otherwise; the
+                      core always every 24 ms. After a sudden temperature jump the PID then starts
+                      from a slightly different reading. A trial core at 20 ms matched both runs.
+  fuzz 225            not in this run, but in one build: one coffee heater pulse 0.7 s longer. The same
+                      cause as 217 and 219 is likely; it came and went between builds whose
+                      heating code does the same.
+  fuzz 212, 214,      on purpose: FN pressed in teach mode while water runs. 1.16 opens the menu and
+       216, 229       lets the water run, with no key left to stop it. The core stops it.
+  fuzz 208, 211       on purpose: leaving the automatic on or off time empty does not erase the other
+  fuzz 239            on purpose: the phone digit on the display is saved when FN leaves
+  fuzz 228, 230, 239  only the light of the FN key while the user menu opens
+A trial core that copied these habits of 1.16 had the same stored data and the same valve and
+pump times in these nine runs. What remained: key lights, and in 208 and 229 one heater step after
+a sudden temperature jump (208 matched at 20 ms; in 229 the jump came 10 ms before the decision).
+
+== old keypad
+PASS onoff:1 25s    
+PASS doses:1 57s    
+PASS tea:1 31s    
+PASS teapump:1 31s    
+PASS prebrew:1 40s    
+PASS clean:1 163s    
+PASS cleanstop:1 26s    
+PASS noflow:1 136s    
+PASS fill:1 75s    
+PASS filltimeout:1 152s    
+PASS fillshot:1 31s    
+PASS tank:1 46s    
+PASS tank_absent:1 23s    
+PASS sens:1 74s    
+DIFF probes:1 55s coffee heater: longest 300ms total 320ms at 48.8s   duty steam 14.5/14.5 coffee 60.9/61.5
+PASS heat:1 111s    
+PASS heatfull:1 102s    
+PASS thermostat:1 109s    
+PASS gains:1 82s    
+DIFF fahrenheit:1 70s coffee heater: longest 300ms total 320ms at 69.5s   duty steam 0.0/0.0 coffee 77.9/78.4
+PASS steamtemp:1 31s    
+DIFF steamlimits:1 29s  EEPROM [('0x36', 236, 238)]  duty steam 0.0/0.0 coffee 0.0/0.0
+PASS coffeetemp:1 23s    
+PASS edittimeout:1 77s    
+PASS prebrewmenu:1 26s    
+PASS teach:1 84s    
+PASS teachlong:1 86s    
+PASS powercut_on:1 12s    
+PASS powercut_shot:1 14s    
+PASS powercut_off:1 13s    
+PASS noecho:1 19s    
+DIFF autoonoff:1 235s machine-on: longest 410ms total 520ms at 204.4s; LEDs: longest 410ms total 570ms at 204.4s   duty steam 0.0/0.0 coffee 0.0/0.0
+PASS closedday:1 65s    
+PASS filteralarm:1 19s    
+PASS service:1 41s    
+PASS corrupt:1 15s    
+DIFF lcdstuck:1 38s steam heater: longest 19450ms total 19450ms at 38.5s   duty steam 66.1/15.6 coffee 0.0/0.0
+32/37 identical within 200 ms; longest relay/heater timing difference 19450 ms; 2266 s of machine time per firmware
+
+== new keypad
+PASS onoff:1 25s    
+PASS steamtemp:1 31s    
+PASS coffeetemp:1 23s    
+PASS prebrew:1 40s    
+PASS teach:1 84s    
+PASS tank:1 46s    
+PASS fuzz:201 74s    
+PASS fuzz:202 59s    
+PASS fuzz:203 68s    
+PASS fuzz:204 64s    
+PASS fuzz:205 65s    
+PASS fuzz:206 67s    
+PASS fuzz:207 65s    
+DIFF fuzz:208 71s steam heater: longest 310ms total 320ms at 47.1s; LEDs: longest 230ms total 1770ms at 35.1s EEPROM [('0x34', 156, 154), ('0x74', 100, 0), ('0x75', 100, 0)]  duty steam 13.6/14.1 coffee 26.2/26.3
+PASS fuzz:209 65s    
+PASS fuzz:210 71s    
+DIFF fuzz:211 68s  EEPROM [('0x72', 100, 0), ('0x73', 100, 0)]  duty steam 0.0/0.0 coffee 0.0/0.0
+DIFF fuzz:212 61s pump: longest 1940ms total 3000ms at 54.2s; brew valve: longest 8860ms total 9080ms at 61.2s; steam heater: longest 2950ms total 3000ms at 55.2s; fill valve: longest 6020ms total 6160ms at 60.3s; LEDs: longest 8870ms total 10390ms at 61.2s   duty steam 47.8/42.9 coffee 15.9/16.1
+PASS fuzz:213 76s    
+DIFF fuzz:214 78s pump: longest 17100ms total 17270ms at 78.6s; hot water: longest 21770ms total 21930ms at 78.6s; LEDs: longest 21780ms total 22310ms at 78.6s   duty steam 0.0/0.0 coffee 1.7/1.7
+PASS fuzz:215 63s    
+DIFF fuzz:216 59s pump: longest 16240ms total 16480ms at 57.9s; brew valve: longest 16240ms total 16480ms at 57.9s; LEDs: longest 16520ms total 17130ms at 58.2s   duty steam 0.0/0.0 coffee 52.0/52.2
+DIFF fuzz:217 70s pump: longest 210ms total 590ms at 59.2s; fill valve: longest 210ms total 520ms at 59.2s   duty steam 0.0/0.0 coffee 37.1/37.1
+PASS fuzz:218 83s    
+DIFF fuzz:219 73s steam heater: longest 3210ms total 3220ms at 59.5s; coffee heater: longest 1210ms total 1220ms at 57.5s   duty steam 23.8/28.2 coffee 5.4/3.8
+PASS fuzz:220 66s    
+PASS fuzz:221 77s    
+PASS fuzz:222 69s    
+PASS fuzz:223 83s    
+PASS fuzz:224 72s    
+PASS fuzz:225 63s    
+PASS fuzz:226 68s    
+PASS fuzz:227 74s    
+DIFF fuzz:228 74s LEDs: longest 1020ms total 1430ms at 43.5s   duty steam 0.0/0.0 coffee 0.0/0.0
+DIFF fuzz:229 66s pump: longest 6510ms total 9290ms at 58.0s; steam heater: longest 6020ms total 6030ms at 66.0s; hot water: longest 15670ms total 15770ms at 67.0s; LEDs: longest 15680ms total 16330ms at 67.0s   duty steam 9.8/0.7 coffee 34.8/34.9
+DIFF fuzz:230 71s LEDs: longest 1560ms total 3530ms at 41.7s   duty steam 0.0/0.0 coffee 64.8/64.8
+PASS fuzz:231 67s    
+PASS fuzz:232 60s    
+PASS fuzz:233 75s    
+PASS fuzz:234 66s    
+PASS fuzz:235 65s    
+PASS fuzz:236 75s    
+PASS fuzz:237 72s    
+PASS fuzz:238 77s    
+DIFF fuzz:239 72s LEDs: longest 250ms total 800ms at 22.8s EEPROM [('0x18', 32, 57)]  duty steam 0.0/0.0 coffee 8.2/8.2
+PASS fuzz:240 66s    
+35/46 identical within 200 ms; longest relay/heater timing difference 21770 ms; 3027 s of machine time per firmware
+
+== technician menu, separate key taps
+14 of 14 walks store identical settings; bytes changed on average 8.142857142857142
+
+== user menu, separate key taps
+30 of 30 random sessions store identical settings and clock; bytes changed on average 17.7
