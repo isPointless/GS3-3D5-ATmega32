@@ -1,0 +1,12 @@
+{
+  "name": "gs3link",
+  "version": "1.0.0",
+  "description": "Module side of the serial link to the GS3 3D5 firmware (docs/link-protocol.md): frames, checksum, all messages. Plain C.",
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src"
+  }
+}

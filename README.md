@@ -25,7 +25,7 @@ isn't ours to share.
 - Test screens for the temperature and water level probes
 - A second copy of your settings, which repairs damage
 - A connection for an IoT module (for example an ESP32): switch on and off, settings, messages,
-  and a Bluetooth scale that stops shots by weight
+  and a Bluetooth scale that stops shots by weight. The module itself: [iot-module](iot-module/)
 
 All buttons and menus: [the manual](firmware/README.md).
 
@@ -216,5 +216,6 @@ probe fault stop both heaters; the display was compared screen by screen with 1.
 ---
 This is a hobby project. It is not made, approved or supported by La Marzocco or Gicar.
 
-License: [MIT](LICENSE). Exception: `programmer/src/main.cpp` is the ArduinoISP example by Randall Bohn
-(BSD license).
+License: [MIT](LICENSE). Exceptions: `programmer/src/main.cpp` is the ArduinoISP example by Randall Bohn
+(BSD license), and the IoT module firmware in `iot-module` is GPL-3.0, because it uses a GPL-3.0
+library (its protocol library `iot-module/lib/gs3link` is MIT).

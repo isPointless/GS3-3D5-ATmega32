@@ -2,6 +2,9 @@
 
 **Status: implemented (firmware 0.3), tested on a computer and in a simulator only.**
 
+The module side, in plain C: [iot-module/lib/gs3link](../../iot-module/lib/gs3link/src/gs3link.h).
+A module using it: [iot-module](../../iot-module/).
+
 A simple module (for example an ESP32) on CN8 shows what the machine does, switches it on and
 off, and changes its settings. It can also connect a Bluetooth scale: a shot taught with the
 scale then stops at its weight instead of at its flowmeter volume.
