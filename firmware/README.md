@@ -6,7 +6,7 @@ Readable C firmware for the Gicar 3D5 board (ATmega32, 11.0592 MHz) in a
 La Marzocco GS3 AV. It was written by studying firmware 1.16 (120 s version)
 and behaves the same way, except for the differences listed below.
 
-**Status: v0.1, tested in a simulator** (see [Tests](#tests)).
+**Status: v0.2, tested in a simulator** (see [Tests](#tests)).
 
 ## Build
     make        # new keypad: power on key 3
@@ -23,7 +23,7 @@ blocked on purpose (`tools/no_flash.py`).
 `make as116` also needs `src/io/temperature_table.h`, the temperature table of 1.16. That is
 original firmware data, so it is not in this repository.
 
-Size: about 25,240 of 32,768 bytes flash (77%), 494 of 2,048 bytes RAM (23%, plus stack).
+Size: about 25,900 of 32,768 bytes flash (79%), 494 of 2,048 bytes RAM (23%, plus stack).
 
 ## Layout
     src/main.c      The loop: the order in which everything runs
@@ -68,7 +68,7 @@ All of these must be true (`vitals/heating.c`):
 1. Machine is on
 2. Boiler probe has confirmed water since switching on
 3. Tank not empty, no fill time-out
-4. That boiler's temperature probe is healthy
+4. Both temperature probes are healthy: a fault in either one stops both heaters
 5. Steam only: not filling for more than 30 s, and with "HALF" heating the
    coffee heater is off. So with HALF, a coffee boiler that never gets hot (tripped safety
    thermostat) also keeps the steam boiler cold, as in 1.16
@@ -97,6 +97,18 @@ All of these must be true (`vitals/heating.c`):
 
 Settings: `COMBINATION_FIRST`, `COMBINATION_TIME_MS`, `TEACH_HOLD`, `TECH_MENU_HOLD`,
 `DRAIN_HOLD` in `src/config.h`.
+
+## Display
+     █  92.3°C 09:00        machine on: coffee boiler and the clock (the colon blinks)
+     □ 120.4°C              steam boiler
+
+    LA MARZOCCO GS/3        standby: the name, OFF and the clock
+    OFF        09:00
+
+The box shows what the heater does right now, as the PID control switches it: `█` on,
+`□` off. No boxes: heating is blocked (no water confirmed yet, tank empty, fill time-out,
+a temperature probe fault). The clock shows `--:--` when it does not run.
+Alarms, the shot and the warm-up timer take turns with the lower line.
 
 ## Warming up
 - The key lights come on when the coffee boiler is within 1 C of its set temperature, and stay on
@@ -269,7 +281,8 @@ Also different:
   chip after 2 s, into standby. In 1.16 a heater could stay on.
 - An interrupt the program does not use, switched on by noise, is switched off again and the
   machine carries on. In 1.16 this could also leave a heater on.
-- Texts are new. The letters in the name come in a different order.
+- The settings (FN + 2, FN + steam key, FN + 4) and the technician menu look as in 1.16. The
+  other screens are new, see [Display](#display). The letters in the name come in a different order.
 
 Kept as in 1.16, but questionable:
 - The pump keeps running if the tank empties during a shot.
@@ -292,7 +305,7 @@ Rule: a short disturbance never stops the machine.
 
 | What | After | Stops | Recovers |
 |---|---|---|---|
-| Temperature probe open or shorted | 5 s without a break (`PROBE_FAULT_DELAY_S`) | That heater only | By itself |
+| Temperature probe open or shorted | 5 s without a break (`PROBE_FAULT_DELAY_S`) | Both heaters | By itself |
 | Tank empty | 5 s | Heating, filling, new drinks | By itself, 2 s after refilling |
 | Filling takes too long | 120 s | Heating and drinks | Switch off and on |
 | Clock not running | 5 s | Automatic on/off only | By itself |
@@ -317,7 +330,7 @@ differences off) and set `WORK` to a folder that holds `bench`, `v116.bin`, `v11
 `WORK=/path python3 test/compare.py old onoff tea`.
 
 ### Results for this build
-- `make test`: 66 of 66 passed.
+- `make test`: 67 of 67 passed.
 - 83 runs against 1.16, 88 minutes of machine time per firmware (37 fixed scenarios on the
   old keypad, 6 fixed and 40 random on the new one): 67 match within 0.2 s, with the same
   stored data. The other 16 are explained in `test/results.txt`: deliberate differences,

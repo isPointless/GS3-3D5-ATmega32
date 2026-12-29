@@ -2,9 +2,10 @@
  *
  * Both heaters stay off unless ALL of these are true:
  *   machine on, boiler level reached, tank not empty, no fill time-out,
- *   level probe not locked by a boiler drain (see core/drain.h).
- * On top of that each heater needs a healthy temperature probe, and the
- * steam heater waits if the boiler has been filling for more than 30 s.    */
+ *   level probe not locked by a boiler drain (see core/drain.h),
+ *   both temperature probes healthy: a fault in either one stops both heaters.
+ * On top of that the steam heater waits if the boiler has been filling for
+ * more than 30 s.                                                          */
 #include "config.h"
 #include "vitals/heating.h"
 #include "vitals/pid.h"
@@ -89,10 +90,11 @@ void heating_off(void)
     heater_set(STEAM, false);
 }
 
+#define ALARMS_PROBES (ALARM_COFFEE_PROBE | ALARM_STEAM_PROBE)
 #if BOILER_DRAIN
-#define ALARMS_BLOCKING_HEAT (ALARM_NO_WATER | ALARM_LEVEL_PROBE)
+#define ALARMS_BLOCKING_HEAT (ALARM_NO_WATER | ALARM_LEVEL_PROBE | ALARMS_PROBES)
 #else
-#define ALARMS_BLOCKING_HEAT ALARM_NO_WATER
+#define ALARMS_BLOCKING_HEAT (ALARM_NO_WATER | ALARMS_PROBES)
 #endif
 
 static bool coffee_at_temperature(void)
@@ -114,18 +116,21 @@ void heating_update(void)
         return;
     }
 
-    if (alarm_active(ALARM_COFFEE_PROBE)) {
-        heater_set(COFFEE, false);
-    } else {
-        if (coffee_at_temperature()) ready = true;
-        regulate(COFFEE);
-    }
+    if (coffee_at_temperature()) ready = true;
+    regulate(COFFEE);
 
     bool wait_for_coffee = settings.one_heater_at_a_time && heater_is_on(COFFEE);
-    if (alarm_active(ALARM_STEAM_PROBE) || wait_for_coffee || !water_steam_heating_allowed())
+    if (wait_for_coffee || !water_steam_heating_allowed())
         heater_set(STEAM, false);
     else
         regulate(STEAM);
 
     if (window_timer == 0) window_timer = PID_WINDOW;
+}
+
+/* A heater that is off because the regulation says so is not blocked: with
+ * HALF heating the steam heater also just waits for the coffee heater.      */
+bool heating_blocked(void)
+{
+    return !machine_is_on() || !water_boiler_filled() || alarm_active(ALARMS_BLOCKING_HEAT);
 }

@@ -37,8 +37,8 @@ Then pick your file from the [releases page](../../releases):
 
 | Your keypad | File |
 |---|---|
-| **Newer:** power symbol on the 3rd button | `gs3-v0.1-power-key3.hex` |
-| **Original:** power on the 6th button (hot water) | `gs3-v0.1-power-key6.hex` |
+| **Newer:** power symbol on the 3rd button | `gs3-v0.2-power-key3.hex` |
+| **Original:** power on the 6th button (hot water) | `gs3-v0.2-power-key6.hex` |
 
 Newer button stickers can be bought from La Marzocco or found on AliExpress 
 
@@ -150,7 +150,7 @@ Go to the folder with the downloaded file (`cd Downloads`) and run this, with **
 **your** file:
 
 ```
-avrdude -c stk500v1 -b 19200 -P /dev/cu.usbserial-1420 -p m32 -U flash:w:gs3-v0.1-power-key3.hex:i
+avrdude -c stk500v1 -b 19200 -P /dev/cu.usbserial-1420 -p m32 -U flash:w:gs3-v0.2-power-key3.hex:i
 ```
 
 It takes a minute or two. Leave everything alone until it says that all bytes are **verified**.
@@ -208,6 +208,8 @@ Most things you may want to change are in [config.h](firmware/src/config.h).
 In a simulated chip: 349 runs with broken sensors, random button presses, power
 cuts and damaged settings (no safety rule broken), and 83 runs side by side with the original. 67 of
 those matched; the other 16 are explained in [the results](firmware/test/results.txt).
+Those side-by-side runs were made with v0.1. v0.2 changed the display and made any temperature
+probe fault stop both heaters; the display was compared screen by screen with 1.16.
 
 ---
 This is a hobby project. It is not made, approved or supported by La Marzocco or Gicar.

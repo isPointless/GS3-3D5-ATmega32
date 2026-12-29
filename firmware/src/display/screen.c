@@ -1,4 +1,5 @@
-/* screen.c - see screen.h. Layout is new; it does not copy 1.16's screens. */
+/* screen.c - see screen.h. The settings screens and the technician menu look
+ * as in 1.16; the other screens have a new layout.                          */
 #include <avr/pgmspace.h>
 #include <string.h>
 #include "display/screen.h"
@@ -16,6 +17,7 @@
 #include "core/settings.h"
 #include "core/tea.h"
 #include "core/warmup.h"
+#include "vitals/heating.h"
 
 static void text(uint8_t line, uint8_t column, PGM_P s)
 {
@@ -43,10 +45,33 @@ static void tenths(uint8_t line, uint8_t last_column, uint16_t v)      /* "120.0
     number(line, last_column - 2, v / 10, 3, ' ');
 }
 
-static void degrees(uint8_t line, uint8_t last_column, uint16_t v)
+static char unit(void)
 {
-    tenths(line, last_column - 1, v);
-    lcd_text[line][last_column] = settings.fahrenheit ? 'F' : 'C';
+    return settings.fahrenheit ? 'F' : 'C';
+}
+
+static void degrees(uint8_t line, uint8_t last_column, uint16_t v)    /* "120.0°C" */
+{
+    tenths(line, last_column - 2, v);
+    lcd_text[line][last_column - 1] = LCD_DEGREE;
+    lcd_text[line][last_column] = unit();
+}
+
+/* Settings blink as in 1.16: the value is gone 0.6 s of every 1.1 s. */
+static bool dark(void)
+{
+    return blink_slow < 6;
+}
+
+/* A temperature setting as 1.16 shows it, "     92.0 °C": the number ends in
+ * last_digit, the unit stays while the number blinks.                     */
+static void setting_degrees(uint8_t last_digit, uint16_t v, bool negative)
+{
+    lcd_text[1][last_digit + 2] = LCD_DEGREE;
+    lcd_text[1][last_digit + 3] = unit();
+    if (dark()) return;
+    tenths(1, last_digit, v);
+    if (negative) lcd_text[1][last_digit - 3 - (v >= 100) - (v >= 1000)] = '-';
 }
 
 /* 24 h: "15:07", 12 h: " 3:07p". Six places. */
@@ -108,11 +133,14 @@ static bool show_alarm(uint8_t line, bool phone_turn)
     return false;
 }
 
-static void show_characters(const char *stored)
+/* The character being changed blinks: in the name as in 1.16 (it goes
+ * blank), in the phone number as a "_".                                   */
+static void show_characters(const char *stored, bool name)
 {
     char c = menu_edit_value() == PHONE_SPACE ? ' ' : (char)menu_edit_value();
     memcpy(lcd_text[1], stored, LCD_COLUMNS);
-    lcd_text[1][menu_name_position()] = blink_slow < 3 ? '_' : c;
+    if (name) lcd_text[1][menu_name_position()] = dark() ? ' ' : c;
+    else      lcd_text[1][menu_name_position()] = blink_slow < 3 ? '_' : c;
 }
 
 /* "15:07  Wed   24h", the part being changed blinks. */
@@ -159,24 +187,30 @@ static void show_counter(uint8_t i)
     }
 }
 
-static void show_gains(uint8_t index)                   /* " 8.0 0.15 10.0" */
+static void show_gains(uint8_t index)                   /* "  8.0 0.15 10.0", as 1.16 */
 {
     uint8_t  boiler = index / 3, field = index % 3;
     uint16_t v[3] = { settings.kp[boiler], settings.ki[boiler], settings.kd[boiler] };
     v[field] = menu_edit_value();
     show(0, 0, boiler == COFFEE ? T_GAINS_COFFEE : T_GAINS_STEAM);
-    bool dark = blink_slow < 3;
-    if (!(dark && field == 0)) { number(1, 1, v[0] / 10, 2, ' '); lcd_text[1][2] = '.'; number(1, 3, v[0] % 10, 1, '0'); }
-    if (!(dark && field == 1)) { number(1, 5, v[1] / 100, 1, '0'); lcd_text[1][6] = '.'; number(1, 8, v[1] % 100, 2, '0'); }
-    if (!(dark && field == 2)) { number(1, 11, v[2] / 10, 2, ' '); lcd_text[1][12] = '.'; number(1, 13, v[2] % 10, 1, '0'); }
+    bool off = dark();
+    if (!(off && field == 0)) { number(1, 2, v[0] / 10, 2, ' '); lcd_text[1][3] = '.'; number(1, 4, v[0] % 10, 1, '0'); }
+    if (!(off && field == 1)) { number(1, 6, v[1] / 100, 1, '0'); lcd_text[1][7] = '.'; number(1, 9, v[1] % 100, 2, '0'); }
+    if (!(off && field == 2)) { number(1, 12, v[2] / 10, 2, ' '); lcd_text[1][13] = '.'; number(1, 14, v[2] % 10, 1, '0'); }
 }
 
-static void show_offset(uint16_t v)
+static void show_offset(uint16_t v)                     /* "     -0.3 °C" */
 {
     uint16_t zero = settings.fahrenheit ? 180 : 100;
     show(0, 0, T_OFFSET);
-    degrees(1, 9, v < zero ? zero - v : v - zero);
-    if (v < zero) lcd_text[1][3] = '-';
+    setting_degrees(8, v < zero ? zero - v : v - zero, v < zero);
+}
+
+/* A choice such as HALF or FULL: blinks as a whole. */
+static void show_choice(text_id_t title, text_id_t value)
+{
+    show(0, 0, title);
+    if (!dark()) show(1, 0, value);
 }
 
 static void show_editor(void)
@@ -184,12 +218,11 @@ static void show_editor(void)
     uint8_t  item = menu_edit_item();
     uint16_t v    = menu_edit_value();
 
-    if (item >= EDIT_PREBREW_TIMES && item < EDIT_LANGUAGE) {
+    if (item >= EDIT_PREBREW_TIMES && item < EDIT_LANGUAGE) {   /* "Espresso    0.6" */
         uint8_t i = item - EDIT_PREBREW_TIMES;
         show(0, 0, i < 4 ? T_PREBREW_ON : T_PREBREW_OFF);
-        lcd_text[0][14] = '1' + (i & 3);
-        tenths(1, 7, v);
-        lcd_text[1][9] = 's';
+        show(1, 0, T_DOSE_1 + (i & 3));
+        if (!dark()) { number(1, 12, v / 10, 1, '0'); lcd_text[1][13] = '.'; number(1, 14, v % 10, 1, '0'); }
         return;
     }
     if (item >= EDIT_GAINS && item < EDIT_PID_BAND) { show_gains(item - EDIT_GAINS); return; }
@@ -198,23 +231,31 @@ static void show_editor(void)
     if (item >= EDIT_COUNTERS)                                { show_counter(item - EDIT_COUNTERS); return; }
 
     switch (item) {
-    case EDIT_COFFEE_TEMP:    show(0, 0, T_SET_COFFEE);    degrees(1, 9, v); break;
-    case EDIT_STEAM_TEMP:     show(0, 0, T_SET_STEAM);     degrees(1, 9, v); break;
-    case EDIT_PREBREW:        show(0, 0, T_PREBREW);       show(1, 0, v ? T_ON : T_OFF); break;
-    case EDIT_LANGUAGE:       show(0, 0, T_LANGUAGE);      text(1, 0, text_get(v, T_LANGUAGE_NAME)); break;
-    case EDIT_NAME:           show(0, 0, T_NAME);          show_characters(settings.name); break;
-    case EDIT_HEATING:        show(0, 0, T_HEATING);       show(1, 0, v ? T_HALF : T_FULL); break;
-    case EDIT_TANK:           show(0, 0, T_TANK);          show(1, 0, v ? T_PRESENT : T_ABSENT); break;
-    case EDIT_TEA_PUMP:       show(0, 0, T_TEA_WATER);     show(1, 0, v ? T_WITH_PUMP : T_WITHOUT_PUMP); break;
-    case EDIT_SENSITIVITY:    show(0, 0, T_SENSITIVITY);   show(1, 0, T_LOW + v); break;
-    case EDIT_SERVICE_CYCLES: show(0, 0, T_SERVICE_CYCLES); number(1, 4, v * 100, 5, ' '); break;
-    case EDIT_UNIT:           show(0, 0, T_UNIT);          lcd_text[1][0] = v ? 'F' : 'C'; break;
-    case EDIT_PID_BAND:       show(0, 0, T_PID_BAND);      degrees(1, 9, v); break;
+    /* as in 1.16 */
+    case EDIT_COFFEE_TEMP:    show(0, 0, T_SET_COFFEE);    setting_degrees(8, v, false); break;
+    case EDIT_STEAM_TEMP:     show(0, 0, T_SET_STEAM);     setting_degrees(8, v, false); break;
+    case EDIT_PREBREW:        show_choice(T_PREBREW,       v ? T_ENABLED : T_DISABLED); break;
+    case EDIT_LANGUAGE:       show_choice(T_LANGUAGE,      T_LANG_ITALIAN + v); break;
+    case EDIT_NAME:           show(0, 0, T_NAME);          show_characters(settings.name, true); break;
+    case EDIT_HEATING:        show_choice(T_HEATING,       v ? T_HALF : T_FULL); break;
+    case EDIT_TANK:           show_choice(T_TANK,          v ? T_PRESENT : T_ABSENT); break;
+    case EDIT_TEA_PUMP:       show_choice(T_TEA_WATER,     v ? T_WITH_PUMP : T_WITHOUT_PUMP); break;
+    case EDIT_SENSITIVITY:    show_choice(T_SENSITIVITY,   T_LOW + v); break;
+    case EDIT_SERVICE_CYCLES:                                                   /* "000", "2500" */
+        show(0, 0, T_SERVICE_CYCLES);
+        if (!dark()) { number(1, 7, v, 3, ' '); lcd_text[1][8] = lcd_text[1][9] = '0'; }
+        break;
+    case EDIT_UNIT:
+        show(0, 0, T_UNIT);
+        if (!dark()) { lcd_text[1][6] = LCD_DEGREE; lcd_text[1][7] = v ? 'F' : 'C'; }
+        break;
+    case EDIT_PID_BAND:       show(0, 0, T_PID_BAND);      setting_degrees(7, v, false); break;
     case EDIT_OFFSET:         show_offset(v); break;
-    case EDIT_FILTER_LITRES:  show(0, 0, T_FILTER_LITRES); number(1, 4, v, 5, ' '); break;
+    case EDIT_FILTER_LITRES:  show(0, 0, T_FILTER_LITRES); if (!dark()) number(1, 8, v, 4, ' '); break;
+    /* user menu */
     case EDIT_START:          show(0, 0, T_USER_MENU);     show(1, 0, T_OPEN_LEAVE); break;
     case EDIT_CLOSED_DAY:     show(0, 0, T_CLOSED_DAY);    show(1, 0, T_NO_DAY + v); break;
-    case EDIT_PHONE:          show(0, 0, T_PHONE);         show_characters(settings.phone); break;
+    case EDIT_PHONE:          show(0, 0, T_PHONE);         show_characters(settings.phone, false); break;
     case EDIT_SHOT_TIMER:     show(0, 0, T_SHOT_TIMER);    show(1, 0, v ? T_ON : T_OFF); break;
     }
 }
@@ -294,10 +335,30 @@ static bool show_teach_result(void)
     }
 }
 
+/* " █  92.3°C": the box shows the heater output as the PID switches it,
+ * empty when the heater is off for now, gone when heating is blocked.      */
+static void show_boiler(uint8_t line, uint8_t boiler, uint16_t shown)
+{
+    bool on = boiler == COFFEE ? coffee_heater_is_on() : relay_is_on(RELAY_STEAM_HEATER);
+    lcd_text[line][1] = heating_blocked() ? ' ' : on ? LCD_BLOCK : LCD_BOX;
+    degrees(line, 9, shown);
+}
+
+/* "09:00" at the end of the line, the colon blinks as in 1.16.
+ * "--:--" while the clock does not run, so a wrong time is never shown.   */
+static void show_clock(uint8_t line, bool colon)
+{
+    uint8_t column = settings.clock_format == 1 ? 10 : 11;
+    if (alarm_active(ALARM_CLOCK_INVALID)) { text(line, 11, PSTR("--:--")); return; }
+    time_of_day(line, column, clock_now.hour, clock_now.minute);
+    if (!colon) lcd_text[line][column + 2] = ' ';
+}
+
 void screen_update(void)
 {
     static uint8_t alternate;
     alternate++;
+    bool colon = alternate % 10 < 5;
     memset(lcd_text, ' ', sizeof lcd_text);
 
     if (machine_state() == STATE_STARTING)   { text(0, 0, PSTR("GS3 C-core")); text(1, 0, PSTR("starting...")); return; }
@@ -313,16 +374,15 @@ void screen_update(void)
     } else if (brew_phase() >= BREW_CLEAN_ON) {
         show(0, 0, T_CLEANING);
     } else {
-        show(0, 0, T_COFFEE);
-        degrees(0, 13, coffee_shown());
-        if (coffee_heater_is_on()) lcd_text[0][15] = '*';
+        show_boiler(0, COFFEE, coffee_shown());                       /* " █  92.3°C 09:00" */
+        show_clock(0, colon);
     }
 
     if ((alternate & 0x10) && show_alarm(1, alternate & 0x20)) return;     /* swaps every 1.6 s */
 
     if (!machine_is_on()) {
-        show(1, 0, T_STANDBY);
-        time_of_day(1, settings.clock_format == 1 ? 10 : 11, clock_now.hour, clock_now.minute);
+        show(1, 0, T_STANDBY);                                      /* "OFF        09:00" */
+        show_clock(1, colon);
     } else if (brew_running()) {
         show(1, 0, settings.show_shot_timer ? T_SHOT : T_SHOT_PLAIN);
         if (settings.show_shot_timer) number(1, 9, brew_seconds(), 3, ' ');
@@ -339,8 +399,6 @@ void screen_update(void)
             number(1, 15, left % 60, 2, '0');
         }
     } else {
-        show(1, 0, T_STEAM);
-        degrees(1, 13, temperature(STEAM));
-        if (relay_is_on(RELAY_STEAM_HEATER)) lcd_text[1][15] = '*';
+        show_boiler(1, STEAM, temperature(STEAM));                    /* " □ 120.4°C" */
     }
 }

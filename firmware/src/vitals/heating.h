@@ -8,4 +8,5 @@ void heating_update(void);
 void heating_off(void);                 /* both off, used by standby */
 bool heating_coffee_ready(void);        /* has been at its set temperature, see READY_WITHIN */
 void heating_forget_ready(void);
+bool heating_blocked(void);             /* neither heater may run now, for the display */
 #endif

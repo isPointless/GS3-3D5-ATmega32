@@ -136,6 +136,15 @@ static void t_dry_unlocks(void)
     boiler_wet = true; run(5); CHECK(heated > 0);
 }
 static void t_heats(void)       { keys(K(KEY_POWER), 0.15); run(10); CHECK(heated > 0); }
+/* A fault in either temperature probe stops both heaters, also the healthy one. */
+static void t_probe_fault(void)
+{
+    steam = 1000; keys(K(KEY_POWER), 0.15); run(10); CHECK(heated > 0);
+    alarm_set(ALARM_COFFEE_LOW); run(0.1); long h = heated; run(20); CHECK(heated == h);
+    alarm_clear(ALARM_COFFEE_PROBE); run(10); CHECK(heated > h);
+    alarm_set(ALARM_STEAM_HIGH); run(0.1); h = heated; run(20); CHECK(heated == h);
+    alarm_clear(ALARM_STEAM_PROBE); run(10); CHECK(heated > h);
+}
 static void t_short_drain(void) { start_drain(); run(5); keys(K(2), 0.15); CHECK(!alarm_active(ALARM_LEVEL_PROBE)); }
 static void t_power_cut(void)   { start_drain(); run(5); CHECK(valve()); }       /* process ends here */
 static void t_after_cut(void)   { run(60); CHECK(!valve()); CHECK(machine_state() == STATE_STANDBY); t_still_locked(); }
@@ -619,6 +628,7 @@ int main(void)
     fresh(); boot("FN tap with an empty tank is ignored", t_fn_tank, 0);
     fresh(); boot("switch on ...", t_switch_on, 0);
              boot("  ... power cut: stays in standby", t_is_standby, 0);
+    fresh(); boot("a temperature probe fault stops both heaters", t_probe_fault, 0);
     fresh(); boot("probe test: no output ever switches on", t_probe_test, K(4) | K(6));
     fresh(); ee[2] = PROBE_HIGH; boot("probe test: a key shows the other screen", t_probe_pages, K(4) | K(6));
     fresh(); boot("user menu: set the clock", t_set_clock, 0);
