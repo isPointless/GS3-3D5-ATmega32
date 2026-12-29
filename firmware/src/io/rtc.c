@@ -175,6 +175,12 @@ void rtc_set(uint8_t hour, uint8_t minute, uint8_t weekday)
     alarm_clear(ALARM_CLOCK_INVALID);
 }
 
+void rtc_set_second(uint8_t second)     /* after rtc_set, for a time from the internet */
+{
+    clock_now.second = second;
+    write_clock();
+}
+
 void rtc_set_default_time(void)
 {
     static const clock_time_t start = { 0, 0, 8, 7, 1, 1, 1 };

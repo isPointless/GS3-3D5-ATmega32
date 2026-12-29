@@ -27,7 +27,9 @@ void    question_end(bool continued);
 
 enum { TEXT_NONE, TEXT_TURNS, TEXT_WHOLE };
 enum { TEXT_GONE_TIME = 1, TEXT_GONE_KEY, TEXT_GONE_REPLACED, TEXT_GONE_MODULE };
-bool        text_set(uint8_t how, uint16_t seconds, const uint8_t *chars, uint8_t length); /* true: changed to fit */
+enum { TEXT_SHOWN, TEXT_FITTED, TEXT_REFUSED };   /* TEXT_FITTED: changed to fit */
+/* After a key removed a text, no new one for TEXT_WAIT_S. */
+uint8_t     text_set(uint8_t how, uint16_t seconds, const uint8_t *chars, uint8_t length);
 void        text_remove(uint8_t reason);
 uint8_t     text_visible(void);                 /* TEXT_NONE while hidden */
 const char *text_chars(void);                   /* 32 characters */

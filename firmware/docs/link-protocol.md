@@ -162,7 +162,7 @@ last drops; the machine doesn't need to.
 | 0 | u8 | SEQ of the module's frame this answers |
 | 1 | u8 | Its TYPE |
 | 2 | u8 | Result: 0 done, 1 refused, 2 value out of range, 3 unknown, 4 wrong length, 5 busy, try later, 6 done, but changed to fit (TEXT) |
-| 3 | u8 | Refusal reason: 1 machine off, 2 no water, 3 menu open, 4 drink running, 5 drain, 6 not allowed over the link |
+| 3 | u8 | Reason: 1 machine off, 3 menu open, 4 drink running, 5 drain, 6 not allowed over the link, 7 too many changes or too soon (see [Limits](#limits-for-the-module)), 8 a key removed the last text less than 60 s ago. 2 is not used |
 
 ### VALUES `0x05` (answer to GET settings)
 Payload: repeated `u8 id, u16 value`, at most 16 per frame. All settings take three frames.
@@ -236,7 +236,10 @@ There is no command to start a drink.
 
 ### GET `0x84` (1 byte): 1 settings (VALUES), 2 counters (COUNTERS), 3 HELLO
 
-### CLOCK `0x85` (3 bytes): hour 0-23, minute 0-59, weekday 1-7
+### CLOCK `0x85` (3 or 4 bytes): hour 0-23, minute 0-59, weekday 1-7, seconds 0-59
+Without the seconds byte the seconds keep running, as in the user menu. With it the clock can
+follow internet time to the second. Setting the clock can trigger the automatic on and off times.
+It writes the clock chip, not the EEPROM, so it doesn't count toward the limits.
 Also restarts a clock chip that had stopped, as the user menu does.
 
 ### DEBUG `0x86`
@@ -262,10 +265,10 @@ Temperatures in 0.1 of the machine's unit, times in 0.1 s, unless noted.
 
 | Id | Setting | Id | Setting |
 |---|---|---|---|
-| 1 | Coffee set temperature | 18-20 | Coffee kP ×10, kI ×100, kD ×10 |
-| 2 | Steam set temperature | 21-23 | Steam kP, kI, kD |
-| 3 | Pre-brewing 0/1 | 24 | PID range |
-| 4-7 | Pre-brew on time, keys 1-4 | 25 | Coffee display offset (100 = 0.0) |
+| 1 | Coffee set temperature | 18-20 | Coffee kP ×10, kI ×100, kD ×10 (read only) |
+| 2 | Steam set temperature | 21-23 | Steam kP, kI, kD (read only) |
+| 3 | Pre-brewing 0/1 | 24 | PID range (read only) |
+| 4-7 | Pre-brew on time, keys 1-4 | 25 | Coffee display offset, 100 = 0.0 (read only) |
 | 8-11 | Pre-brew off time, keys 1-4 | 26 | Shot timer 0/1 |
 | | | 27-30 | Automatic on hour, minute, off hour, minute (hour 24 = not used) |
 | | | 31 | Day off: 0 none, 1-7 |
@@ -275,9 +278,9 @@ Temperatures in 0.1 of the machine's unit, times in 0.1 s, unless noted.
 
 | Id | Value |
 |---|---|
-| 12-15 | Volume of keys 1-4, flowmeter pulses |
-| 16 | Volume of FN (continuous): the most it runs, pulses |
-| 17 | Hot water time, seconds |
+| 12-15 | Volume of keys 1-4, flowmeter pulses. At most 1.5 times the volume last taught on the machine |
+| 16 | Volume of FN (continuous): the most it runs, pulses. The same limit |
+| 17 | Hot water time, seconds. At most 30 from the module (teaching allows up to 200) |
 | 33-36 | Weight of keys 1-4, 0.1 g: the weight at which the valve closes. 0 = this key stops at volume. Otherwise 5.0-150.0 g |
 
 **Scale settings:**
@@ -287,8 +290,24 @@ Temperatures in 0.1 of the machine's unit, times in 0.1 s, unless noted.
 | 38 | Volume backup in a weight shot, % of the taught volume, 100-200. Default 120. **Only over the link**, there is no menu for it |
 | 39 | Scale switched on 0/1. The same as FN + 4 on the machine |
 
-Read only over the link (technician settings): 40 unit, 41 heating HALF/FULL, 42 tank present,
-43 hot water with pump, 44 probe sensitivity, 45 service cycles ×100, 46 filter litres, 47 language.
+Read only over the link (technician settings): 18-25 above, and 40 unit, 41 heating HALF/FULL,
+42 tank present, 43 hot water with pump, 44 probe sensitivity, 45 service cycles ×100,
+46 filter litres, 47 language.
+
+A new teach of a key on the machine replaces its volume, its weight (or none, see below) and the
+1.5 × limit, whatever the module had set.
+
+### Limits for the module
+So that a faulty or hostile module can't wear out the EEPROM (100,000 writes per byte) or the
+relays:
+- **30 changes**, plus one more every 30 minutes, up to 30 again. A SET that changes a stored value
+  counts, as do switching on or off and resetting the filter or service reminder. Writing the
+  value that is already stored is free.
+- **Switching on or off at most once per 10 s.**
+- Beyond that the answer is "busy", reason 7. The count is kept in RAM and starts at 30 at
+  every power-up.
+
+Even a module that tries all day can then wear out one EEPROM byte only in about 5 years.
 
 ## Stopping at a weight
 
@@ -355,7 +374,7 @@ FN (continuous) and hot water have no weight. They work as now.
 |---|---|
 | A taught shot is stopped, with a scale | Volume and weight of that key |
 | A taught shot is stopped, without a scale | Volume of that key; its weight becomes 0 |
-| SET 12-17, 33-36, 38 or 39 from the module | That value |
+| SET 12-17, 33-36, 38 or 39 from the module | That value (within the [limits](#limits-for-the-module)) |
 | FN + 4 | Scale on or off |
 | Factory reset (keys 1 + 3 + 5) | All weights 0 (every key stops at volume), backup 120 %, scale on |
 
@@ -363,7 +382,7 @@ Nothing is written during or after a normal shot. The settings memory is written
 teach or change something.
 
 ### Where it is kept
-EEPROM 0x300-0x30A. 1.16 doesn't use this area (in every simulation it only wrote
+EEPROM 0x300-0x314. 1.16 doesn't use this area (in every simulation it only wrote
 0x01-0x67 and 0x72-0x8C), so the weights stay put when you switch to 1.16 and back.
 
 | Address | Content |
@@ -371,7 +390,8 @@ EEPROM 0x300-0x30A. 1.16 doesn't use this area (in every simulation it only wrot
 | 0x300 | 4 × u16, weights keys 1-4, 0.1 g |
 | 0x308 | u8, scale on (1) or off (0) |
 | 0x309 | u8, volume backup, % |
-| 0x30A | u8, check byte |
+| 0x30A | 5 × u16, volume last taught on the machine, keys 1-4 and FN: the module's 1.5 × limit |
+| 0x314 | u8, check byte |
 
 A wrong check byte sets all weights to 0, backup 120 % and scale on, without an alarm: every
 key then stops at volume, as now. No second copy is needed for that reason.
@@ -405,6 +425,8 @@ shots, alarms, the clock schedule.
   on the machine always works. Otherwise the key only removes the text and does nothing else,
   because with the whole display covered you can't see what it would do.
 - A new TEXT replaces it. TEXT with "how" 0 removes it. A power cut removes it (it is never stored).
+- **After a key removed it**, a new TEXT is refused for 60 s (ACK refused, reason 8), so a
+  module can't keep putting it back.
 - Each time: EVENT 15 with the reason.
 
 **The machine always comes first**
@@ -414,7 +436,7 @@ shots, alarms, the clock schedule.
   drain, probe test, factory reset, the `NO SCALE` question, `Stopped: volume`,
   `Scale connect` / `disconnect`. The text's time keeps running meanwhile.
 
-**Limits: the machine changes the text to fit, it never refuses it**
+**Limits: the machine changes the text to fit** (it refuses it only in the 60 s above)
 
 | What | Limit |
 |---|---|
@@ -446,9 +468,15 @@ The ACK says 6 "done, but changed to fit" when anything had to change.
 | `README.md` | Keys table: FN + 4 is the scale; pre-brewing in the user menu. Listed as a difference from 1.16 |
 | `test/host/control_test.c` | See below. The existing FN + 4 test (pre-brewing) changes to the scale |
 
-It takes about 5.5 KB of flash and 380 bytes of RAM (receive and send buffers 192). To make room the
-texts are packed (`display/texts.def`), which saved 1.25 KB. Firmware 0.3: 31,500 of 32,768 bytes
-flash, 912 bytes of RAM plus at most about 100 of stack.
+It takes about 6 KB of flash and 400 bytes of RAM (receive and send buffers 192). To make room the
+texts are packed (`display/texts.def`), which saved 1.25 KB, and the build uses `-mcall-prologues
+-mrelax`, which saved 1.2 KB. Firmware 0.3: 30,964 of 32,768 bytes flash, 934 bytes of RAM plus at
+most about 100 of stack.
+
+Measured in the simulator: the link code takes about 3.5 % of the processor (mostly checking
+every 10 ms whether STATUS must go out). The main loop takes 0.19 ms on average and at most
+3.7 ms during a shot (2.6 ms without the link). A module flooding the machine with frames
+changes neither noticeably.
 
 With `LINK_PROTOCOL 0` the weights are not kept in the EEPROM at all, so that build leaves the
 EEPROM exactly as 1.16 does (`make as116` uses this).

@@ -14,6 +14,7 @@ bool rtc_minute_changed(void);          /* true once, then clock_now is new */
 void rtc_decode(void);
 void rtc_set_default_time(void);
 void rtc_set(uint8_t hour, uint8_t minute, uint8_t weekday);   /* seconds keep running */
+void rtc_set_second(uint8_t second);
 
 const uint8_t *rtc_registers(void);     /* the 7 registers as last read */
 uint16_t rtc_read_word(uint8_t address);

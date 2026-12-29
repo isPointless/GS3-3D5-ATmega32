@@ -11,11 +11,12 @@
 
 #define TEXT_TURNS_MAX_S  600           /* taking turns: 10 minutes */
 #define TEXT_WHOLE_MAX_S  30            /* whole display: it hides the temperatures */
+#define TEXT_WAIT_S       60            /* removed with a key: the user has seen enough */
 
 static uint8_t  notice, notice_timer;
 static uint8_t  asked, ask_timer;
 static uint8_t  text_how;
-static uint16_t text_timer;
+static uint16_t text_timer, text_wait;
 static char     text[32];
 
 void notice_show(notice_t n)
@@ -45,12 +46,14 @@ void text_remove(uint8_t reason)
 {
     if (!text_how) return;
     text_how = TEXT_NONE;
+    if (reason == TEXT_GONE_KEY) text_wait = SECONDS(TEXT_WAIT_S);
     link_event(EVENT_TEXT_GONE, reason, 0, 0);
 }
 
-bool text_set(uint8_t how, uint16_t seconds, const uint8_t *chars, uint8_t length)
+uint8_t text_set(uint8_t how, uint16_t seconds, const uint8_t *chars, uint8_t length)
 {
-    if (how == TEXT_NONE) { text_remove(TEXT_GONE_MODULE); return false; }
+    if (how == TEXT_NONE) { text_remove(TEXT_GONE_MODULE); return TEXT_SHOWN; }
+    if (text_wait) return TEXT_REFUSED;
     bool changed = false;
     if (how > TEXT_WHOLE) { how = TEXT_TURNS; changed = true; }
     uint16_t most = how == TEXT_WHOLE ? TEXT_WHOLE_MAX_S : TEXT_TURNS_MAX_S;
@@ -67,7 +70,7 @@ bool text_set(uint8_t how, uint16_t seconds, const uint8_t *chars, uint8_t lengt
     text_remove(TEXT_GONE_REPLACED);
     text_how   = how;
     text_timer = SECONDS(seconds);
-    return changed;
+    return changed ? TEXT_FITTED : TEXT_SHOWN;
 }
 
 uint8_t text_visible(void)
@@ -84,4 +87,5 @@ void notice_tick(void)
     if (ask_timer && --ask_timer == 0) question_end(false);
     if (!machine_is_on()) question_end(false);
     if (text_timer && --text_timer == 0) text_remove(TEXT_GONE_TIME);
+    COUNT_DOWN(text_wait);
 }

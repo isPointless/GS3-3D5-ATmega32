@@ -171,6 +171,10 @@ static void finish_shot(uint8_t stop_key)
         teach_result = TEACH_DOSE;
         settings_save_field(&doses.dose[active_key - 1], sizeof(uint16_t));
         link_setting_changed(SETTING_DOSE + active_key - 1, pulses);
+        if (LINK_PROTOCOL) {                    /* the module's limit for this dose */
+            weights.taught[active_key - 1] = pulses;
+            settings_save_field(&weights.taught[active_key - 1], sizeof(uint16_t));
+        }
         if (LINK_PROTOCOL && active_key <= 4) {     /* with a scale also the weight, else none */
             int16_t  w = scale_in_cup();
             uint16_t keep = scale_live() && w >= WEIGHT_TEACH_MIN ? (w > 1500 ? 1500 : w) : 0;

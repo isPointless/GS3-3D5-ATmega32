@@ -23,7 +23,8 @@ blocked on purpose (`tools/no_flash.py`).
 `make as116` also needs `src/io/temperature_table.h`, the temperature table of 1.16. That is
 original firmware data, so it is not in this repository.
 
-Size: about 31,500 of 32,768 bytes flash (96%), 912 of 2,048 bytes RAM (45%, plus about 100 of stack).
+Size: about 31,000 of 32,768 bytes flash (94%), 934 of 2,048 bytes RAM (46%, plus about 100 of stack).
+Built with `-mcall-prologues -mrelax`, which saves about 1.2 KB.
 
 ## Layout
     src/main.c      The loop: the order in which everything runs
@@ -226,8 +227,13 @@ The module can also connect a Bluetooth scale. Then:
   isn't on the scale. The display then shows `Stopped: volume`. The module can change the 120 %.
 - **FN + 4** switches the scale off and on (remembered). Off: scale keys run on their volume,
   without the question.
-- On the machine a taught value only changes by teaching again. The module can read and change
-  them, the weights too.
+- On the machine a taught value only changes by teaching again, and teaching again replaces
+  everything the module changed for that key. The module can read and change them: a dose up
+  to 1.5 times what was last taught, hot water up to 30 s, the weights.
+
+The module can't change the technician settings, and it can make only a limited number of
+changes (30, then one more every 30 minutes; on or off at most every 10 s), so a faulty module
+can't wear out the EEPROM or the relays. It can set the clock to internet time, to the second.
 
 1.16 doesn't know the weights: teaching a key with 1.16 changes only its volume. Teach again
 with this firmware after that.
@@ -369,7 +375,7 @@ differences off) and set `WORK` to a folder that holds `bench`, `v116.bin`, `v11
 `WORK=/path python3 test/compare.py old onoff tea`.
 
 ### Results for this build
-- `make test`: 79 of 79 passed.
+- `make test`: 80 of 80 passed.
 - v0.3 (IoT module, scale): the comparison was run again on 20 old-keypad scenarios and 17 on the
   new keypad (5 fixed, 12 random). Same results as v0.2: 20 of 20, and the same 13 of 17.
   The protocol itself was tested with a simulated module: [docs/link-protocol.md](docs/link-protocol.md).

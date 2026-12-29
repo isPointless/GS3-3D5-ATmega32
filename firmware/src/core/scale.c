@@ -7,7 +7,7 @@
 #include "rs232/link.h"
 
 static int16_t  reading;                /* latest, 0.1 g */
-static int16_t  start;                  /* what the scale read at the start of the shot */
+static int32_t  start;                  /* reading - start = weight in the cup */
 static uint16_t received_at;
 static bool     live, weighing;
 
@@ -20,7 +20,8 @@ void scale_receive(uint8_t flags, int16_t now)
     live = flags & 1;
     if (!live) return;
     int32_t step = (int32_t)now - reading;
-    if (!fresh || step > WEIGHT_BUMP || step < -WEIGHT_BUMP) start += (int16_t)step;
+    int32_t cup  = (int32_t)reading - start;
+    if (!fresh || step > WEIGHT_BUMP || step < -WEIGHT_BUMP) start = (int32_t)now - cup;   /* cup stays */
     reading = now;
 }
 
@@ -38,8 +39,8 @@ void scale_shot_start(void)
 int16_t scale_in_cup(void)
 {
     if (!weighing || !scale_live()) return 0;
-    int16_t w = reading - start;
-    return w > 0 ? w : 0;
+    int32_t w = (int32_t)reading - start;
+    return w < 0 ? 0 : w > 30000 ? 30000 : (int16_t)w;
 }
 
 void scale_toggle(void)

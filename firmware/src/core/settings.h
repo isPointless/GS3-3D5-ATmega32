@@ -66,6 +66,8 @@ typedef struct __attribute__((packed)) {
                                           * closes; 0 = the key stops at its volume */
     uint8_t  scale_on;                   /* FN + 4 */
     uint8_t  backup_percent;             /* a weight shot stops anyway at this % of the volume */
+    uint16_t taught[DOSE_KEYS];          /* volume last taught on the machine: the IoT
+                                          * module may set at most 1.5 times this    */
 } weights_t;
 
 typedef struct { uint16_t coffee_max, coffee_min, steam_max, steam_min, band_max, band_min, offset_max; } limits_t;

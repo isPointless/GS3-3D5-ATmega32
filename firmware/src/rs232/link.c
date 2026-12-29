@@ -84,7 +84,19 @@ bool link_confirm(uint8_t key)
 enum { HELLO = 0x01, STATUS, EVENT, ACK, VALUES, COUNTERS, RAW, MEMORY };
 enum { MODULE = 0x81, COMMAND, SET, GET, CLOCK, DEBUG, TEXT };
 enum { DONE, REFUSED, OUT_OF_RANGE, UNKNOWN, WRONG_LENGTH, BUSY, CHANGED_TO_FIT };
-enum { WHY_OFF = 1, WHY_NO_WATER, WHY_MENU, WHY_DRINK, WHY_DRAIN, WHY_NOT_ALLOWED };
+enum { WHY_OFF = 1, WHY_MENU = 3, WHY_DRINK, WHY_DRAIN, WHY_NOT_ALLOWED, WHY_LIMIT, WHY_DISMISSED };
+
+/* What the module may change, so that a faulty one can't wear out the
+ * EEPROM or the relays: BUDGET changes, one more every BUDGET_REFILL_MIN
+ * minutes, and switching on or off at most every POWER_GAP_MS. Only a
+ * change counts, writing the same value again is free.                    */
+#define BUDGET            30
+#define BUDGET_REFILL_MIN 30
+#define POWER_GAP_MS      10000
+#define TEA_MAX_S         30            /* hot water time the module may set */
+static uint8_t  budget = BUDGET;
+static uint16_t power_at;
+static bool     power_used;
 
 bool link_confirm(uint8_t key) { (void)key; return true; }
 
@@ -198,7 +210,6 @@ static void send_hello(void)
  * limits and side effects. Entry = edit item + 1, 0 = not a menu item.     */
 #define STEAM_GAINS (SEPARATE_PID_GAINS ? 3 : 0)        /* 1.16: one set for both */
 #define LAST_ID 47
-#define FIRST_READ_ONLY 40
 static const uint8_t item_of[LAST_ID + 1] PROGMEM = {
     [1]  = EDIT_COFFEE_TEMP + 1,        [2]  = EDIT_STEAM_TEMP + 1,
     [3]  = EDIT_PREBREW + 1,
@@ -214,20 +225,29 @@ static const uint8_t item_of[LAST_ID + 1] PROGMEM = {
     [27] = EDIT_ON_HOUR + 1,            [28] = EDIT_ON_MINUTE + 1,
     [29] = EDIT_OFF_HOUR + 1,           [30] = EDIT_OFF_MINUTE + 1,
     [31] = EDIT_CLOSED_DAY + 1,         [32] = EDIT_CLOCK_FORMAT + 1,
-    /* technician settings: read only */
+    /* technician settings: 18-25 above and these are read only */
     [40] = EDIT_UNIT + 1,               [41] = EDIT_HEATING + 1,
     [42] = EDIT_TANK + 1,               [43] = EDIT_TEA_PUMP + 1,
     [44] = EDIT_SENSITIVITY + 1,        [45] = EDIT_SERVICE_CYCLES + 1,
     [46] = EDIT_FILTER_LITRES + 1,      [47] = EDIT_LANGUAGE + 1,
 };
 static uint8_t menu_item(uint8_t id) { return id <= LAST_ID ? pgm_read_byte(&item_of[id]) : 0; }
+static bool read_only(uint8_t id)    { return (id >= 18 && id <= 25) || id >= 40; }
 
-/* The taught values and the scale settings. */
+/* The taught values and the scale settings. A dose at most 1.5 times what
+ * was last taught on the machine, hot water at most TEA_MAX_S: a faulty module
+ * can't make the next drink much bigger than expected.                     */
 static void *special(uint8_t id, uint16_t *min, uint16_t *max)
 {
     *min = 0;
-    if (id >= SETTING_DOSE && id < SETTING_DOSE + 5) { *min = 1; *max = DOSE_CONTINUOUS; return &doses.dose[id - SETTING_DOSE]; }
-    if (id == SETTING_TEA_TIME)                      { *min = 1; *max = 200; return &doses.tea_seconds; }
+    if (id >= SETTING_DOSE && id < SETTING_DOSE + 5) {
+        uint16_t taught = weights.taught[id - SETTING_DOSE];
+        uint16_t most   = taught + taught / 2;
+        *min = 1;
+        *max = most < DOSE_CONTINUOUS ? most : DOSE_CONTINUOUS;
+        return &doses.dose[id - SETTING_DOSE];
+    }
+    if (id == SETTING_TEA_TIME)                      { *min = 1; *max = TEA_MAX_S; return &doses.tea_seconds; }
     if (id >= SETTING_WEIGHT && id < SETTING_WEIGHT + 4) { *max = 1500; return &weights.weight[id - SETTING_WEIGHT]; }
     if (id == 38)                                    { *min = 100; *max = 200; return &weights.backup_percent; }
     if (id == SETTING_SCALE_ON)                      { *max = 1; return &weights.scale_on; }
@@ -249,13 +269,17 @@ static bool read_value(uint8_t id, uint16_t *value)
 static uint8_t store_value(uint8_t id, uint16_t value)
 {
     uint8_t item = menu_item(id);
-    if (item && id >= FIRST_READ_ONLY) return REFUSED;
-    if (item) return menu_store_item(item - 1, value) ? DONE : OUT_OF_RANGE;
+    uint16_t now;
+    if (!read_value(id, &now)) return UNKNOWN;
+    if (read_only(id))  return REFUSED;
+    if (value == now)   return DONE;            /* nothing to write */
+    if (!budget)        return BUSY;
+    budget--;
+    if (item) return menu_store_item(item - 1, value) ? DONE : (budget++, OUT_OF_RANGE);
     uint16_t min, max;
     void *p = special(id, &min, &max);
-    if (!p) return UNKNOWN;
     bool weight = id >= SETTING_WEIGHT && id < SETTING_WEIGHT + 4;
-    if (value < min || value > max || (weight && value && value < WEIGHT_TEACH_MIN)) return OUT_OF_RANGE;
+    if (value < min || value > max || (weight && value && value < WEIGHT_TEACH_MIN)) { budget++; return OUT_OF_RANGE; }
     if (is_word(id)) *(uint16_t *)p = value;
     else             *(uint8_t *)p = value;
     settings_save_field(p, is_word(id) ? 2 : 1);
@@ -325,7 +349,7 @@ static void send_raw(void)
     send();
 }
 
-static uint8_t outputs_now(void)
+__attribute__((noinline)) static uint8_t outputs_now(void)
 {
     static const uint8_t relay[6] PROGMEM = { RELAY_STEAM_HEATER, RELAY_PUMP, RELAY_BREW_VALVE,
                                               RELAY_TEA_VALVE, RELAY_FILL_VALVE, RELAY_MACHINE_ON };
@@ -339,18 +363,28 @@ static uint16_t module_at;
 static bool     module_seen;
 static bool module_present(void) { return module_seen && (uint16_t)(millis() - module_at) < SCALE_TIMEOUT_MS; }
 
+__attribute__((noinline)) static uint8_t status_flags(void)
+{
+    return (module_present()    ? 0x01 : 0) | (scale_live()     ? 0x02 : 0)
+         | (settings.fahrenheit ? 0x04 : 0) | (!alarm_active(ALARM_CLOCK_INVALID) ? 0x08 : 0)
+         | (boiler_probe_wet()  ? 0x10 : 0) | (tank_probe_wet() ? 0x20 : 0)
+         | (heating_blocked()   ? 0x40 : 0) | (menu_active()    ? 0x80 : 0);
+}
+
+__attribute__((noinline)) static uint8_t status_activity(void)
+{
+    return (tea_running() ? 1 : 0) | (warmup_shown() ? 2 : 0) | (question_key() ? 4 : 0)
+         | (weights.scale_on ? 8 : 0) | (uint8_t)(drain_phase() << 4);
+}
+
 static void build_status(void)
 {
     begin(STATUS);
     put16(millis());
     put8(machine_state());
-    put8((module_present()            ? 0x01 : 0) | (scale_live()           ? 0x02 : 0)
-       | (settings.fahrenheit         ? 0x04 : 0) | (!alarm_active(ALARM_CLOCK_INVALID) ? 0x08 : 0)
-       | (boiler_probe_wet()          ? 0x10 : 0) | (tank_probe_wet()       ? 0x20 : 0)
-       | (heating_blocked()           ? 0x40 : 0) | (menu_active()          ? 0x80 : 0));
+    put8(status_flags());
     put8(brew_phase());
-    put8((tea_running() ? 1 : 0) | (warmup_shown() ? 2 : 0) | (question_key() ? 4 : 0)
-       | (weights.scale_on ? 8 : 0) | (uint8_t)(drain_phase() << 4));
+    put8(status_activity());
     put16(temperature(COFFEE));
     put16(temperature(STEAM));
     put16(settings.setpoint[COFFEE]);
@@ -390,9 +424,15 @@ static void command(uint8_t code)
 {
     uint8_t why = code <= 2 ? why_not(true) : 0;
     if (why) { ack(REFUSED, why); return; }
+    bool power  = (code == 1 && !machine_is_on()) || (code == 2 && machine_is_on());
+    bool writes = power || code == 4 || code == 5;
+    bool too_soon = power && power_used && (uint16_t)(millis() - power_at) < POWER_GAP_MS;
+    if (writes && (!budget || too_soon)) { ack(BUSY, WHY_LIMIT); return; }
+    if (writes) budget--;
+    if (power) { power_at = millis(); power_used = true; power_cause = POWER_BY_MODULE; }
     switch (code) {
-    case 1: if (!machine_is_on())  { power_cause = POWER_BY_MODULE; machine_power_on(); }  break;
-    case 2: if (machine_is_on())   { power_cause = POWER_BY_MODULE; machine_power_off(); } break;
+    case 1: if (power) machine_power_on();  break;
+    case 2: if (power) machine_power_off(); break;
     case 3: if (brew_running()) brew_stop_by_module();
             if (tea_running())  tea_stop();
             break;
@@ -429,7 +469,7 @@ static void handle(const uint8_t *p, uint8_t n)
         if (why == WHY_DRINK) { ack(BUSY, why); break; }
         if (why)              { ack(REFUSED, why); break; }
         uint8_t result = store_value(p[0], word);
-        ack(result, result == REFUSED ? WHY_NOT_ALLOWED : 0);
+        ack(result, result == REFUSED ? WHY_NOT_ALLOWED : result == BUSY ? WHY_LIMIT : 0);
         break;
     }
     case GET:
@@ -441,6 +481,7 @@ static void handle(const uint8_t *p, uint8_t n)
     case CLOCK:
         if (p[0] > 23 || p[1] > 59 || p[2] < 1 || p[2] > 7) { ack(OUT_OF_RANGE, 0); break; }
         rtc_set(p[0], p[1], p[2]);
+        if (n >= 4 && p[3] <= 59) rtc_set_second(p[3]);      /* to the second, from the internet */
         ack(DONE, 0);
         break;
     case DEBUG:
@@ -456,9 +497,12 @@ static void handle(const uint8_t *p, uint8_t n)
         }
         ack(p[0] == 2 ? WRONG_LENGTH : UNKNOWN, 0);
         break;
-    case TEXT:
-        ack(text_set(p[0], word, p + 3, n - 3) ? CHANGED_TO_FIT : DONE, 0);
+    case TEXT: {
+        uint8_t shown = text_set(p[0], word, p + 3, n - 3);
+        if (shown == TEXT_REFUSED) ack(REFUSED, WHY_DISMISSED);
+        else                       ack(shown == TEXT_FITTED ? CHANGED_TO_FIT : DONE, 0);
         break;
+    }
     }
 }
 
@@ -523,19 +567,23 @@ static void report_changes(void)
     }
 }
 
-/* What makes a STATUS go out at once: state, flags, phase, outputs, alarms. */
+/* What makes a STATUS go out at once: state, flags, phase, outputs, alarms.
+ * Only these few are looked at every 10 ms; the whole STATUS only to send. */
 static void status_signature(uint8_t *s)
 {
-    const uint8_t *p = out + 4;
-    memcpy(s, p + 2, 4);
-    s[4] = p[16];
-    s[5] = p[18];
-    s[6] = p[19];
+    s[0] = machine_state();
+    s[1] = status_flags();
+    s[2] = brew_phase();
+    s[3] = status_activity();
+    s[4] = outputs_now();
+    s[5] = alarms;
+    s[6] = alarms >> 8;
 }
 
 void link_update(void)
 {
-    static uint16_t status_at, test_at;
+    static uint16_t status_at, test_at, minute_at;
+    static uint8_t  budget_minutes;
     static uint8_t  last[7];
     static bool     hello_done, was_quiet;
 
@@ -567,11 +615,17 @@ void link_update(void)
     }
     was_quiet = false;
 
+    if ((uint16_t)(now - minute_at) >= 60000) {     /* the change budget refills */
+        minute_at += 60000;
+        if (++budget_minutes >= BUDGET_REFILL_MIN) {
+            budget_minutes = 0;
+            if (budget < BUDGET) budget++;
+        }
+    }
     if (!hello_done) { hello_done = true; send_hello(); }
     if (values_next && tx_room() >= 4 + MAX_PAYLOAD + 2) send_values();
     report_changes();
 
-    build_status();
     uint8_t signature[sizeof last];
     status_signature(signature);
     bool changed = memcmp(signature, last, sizeof last) != 0;
@@ -580,6 +634,7 @@ void link_update(void)
     if ((changed && since >= 50) || since >= every) {
         memcpy(last, signature, sizeof last);
         status_at = now;
+        build_status();
         send();
     }
 }
