@@ -91,7 +91,7 @@ enum { WHY_OFF = 1, WHY_MENU = 3, WHY_DRINK, WHY_DRAIN, WHY_NOT_ALLOWED, WHY_LIM
  * minutes, and switching on or off at most every POWER_GAP_MS. Only a
  * change counts, writing the same value again is free.                    */
 #define BUDGET            30
-#define BUDGET_REFILL_MIN 30
+#define BUDGET_REFILL_MIN 5
 #define POWER_GAP_MS      10000
 #define TEA_MAX_S         30            /* hot water time the module may set */
 static uint8_t  budget = BUDGET;
@@ -234,19 +234,12 @@ static const uint8_t item_of[LAST_ID + 1] PROGMEM = {
 static uint8_t menu_item(uint8_t id) { return id <= LAST_ID ? pgm_read_byte(&item_of[id]) : 0; }
 static bool read_only(uint8_t id)    { return (id >= 18 && id <= 25) || id >= 40; }
 
-/* The taught values and the scale settings. A dose at most 1.5 times what
- * was last taught on the machine, hot water at most TEA_MAX_S: a faulty module
- * can't make the next drink much bigger than expected.                     */
+/* The taught values and the scale settings. Hot water at most TEA_MAX_S
+ * from the module.                                                         */
 static void *special(uint8_t id, uint16_t *min, uint16_t *max)
 {
     *min = 0;
-    if (id >= SETTING_DOSE && id < SETTING_DOSE + 5) {
-        uint16_t taught = weights.taught[id - SETTING_DOSE];
-        uint16_t most   = taught + taught / 2;
-        *min = 1;
-        *max = most < DOSE_CONTINUOUS ? most : DOSE_CONTINUOUS;
-        return &doses.dose[id - SETTING_DOSE];
-    }
+    if (id >= SETTING_DOSE && id < SETTING_DOSE + 5) { *min = 1; *max = DOSE_CONTINUOUS; return &doses.dose[id - SETTING_DOSE]; }
     if (id == SETTING_TEA_TIME)                      { *min = 1; *max = TEA_MAX_S; return &doses.tea_seconds; }
     if (id >= SETTING_WEIGHT && id < SETTING_WEIGHT + 4) { *max = 1500; return &weights.weight[id - SETTING_WEIGHT]; }
     if (id == 38)                                    { *min = 100; *max = 200; return &weights.backup_percent; }

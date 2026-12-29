@@ -23,8 +23,7 @@ blocked on purpose (`tools/no_flash.py`).
 `make as116` also needs `src/io/temperature_table.h`, the temperature table of 1.16. That is
 original firmware data, so it is not in this repository.
 
-Size: about 31,000 of 32,768 bytes flash (94%), 934 of 2,048 bytes RAM (46%, plus about 100 of stack).
-Built with `-mcall-prologues -mrelax`, which saves about 1.2 KB.
+Size: about 32,050 of 32,768 bytes flash (98%), 924 of 2,048 bytes RAM (45%, plus about 100 of stack).
 
 ## Layout
     src/main.c      The loop: the order in which everything runs
@@ -228,11 +227,11 @@ The module can also connect a Bluetooth scale. Then:
 - **FN + 4** switches the scale off and on (remembered). Off: scale keys run on their volume,
   without the question.
 - On the machine a taught value only changes by teaching again, and teaching again replaces
-  everything the module changed for that key. The module can read and change them: a dose up
-  to 1.5 times what was last taught, hot water up to 30 s, the weights.
+  what the module changed for that key. The module can read and change them: the doses, hot
+  water up to 30 s, the weights.
 
 The module can't change the technician settings, and it can make only a limited number of
-changes (30, then one more every 30 minutes; on or off at most every 10 s), so a faulty module
+changes (30, then one more every 5 minutes; on or off at most every 10 s), so a faulty module
 can't wear out the EEPROM or the relays. It can set the clock to internet time, to the second.
 
 1.16 doesn't know the weights: teaching a key with 1.16 changes only its volume. Teach again

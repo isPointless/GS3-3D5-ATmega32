@@ -150,7 +150,6 @@ static void weights_default(void)
     memset(&weights, 0, sizeof weights);
     weights.scale_on       = 1;
     weights.backup_percent = WEIGHT_BACKUP_PERCENT;
-    memcpy(weights.taught, doses.dose, sizeof weights.taught);
 }
 
 void settings_save_field(const void *field, uint8_t size)
@@ -347,8 +346,6 @@ void settings_load(void)
              && weights.scale_on <= 1 && weights.backup_percent >= 100 && weights.backup_percent <= 200;
     for (uint8_t i = 0; i < 4; i++)
         if (weights.weight[i] && (weights.weight[i] < WEIGHT_TEACH_MIN || weights.weight[i] > 1500)) good = false;
-    for (uint8_t i = 0; i < DOSE_KEYS; i++)
-        if (weights.taught[i] < 1 || weights.taught[i] > DOSE_CONTINUOUS) good = false;
     if (!good) {
         weights_default();
         settings_save_field(&weights, sizeof weights);

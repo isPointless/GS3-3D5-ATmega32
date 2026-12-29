@@ -712,8 +712,8 @@ static void t_text(void)                /* module text: a key only removes it; l
     CHECK(text_set(TEXT_WHOLE, 10, hello, 11) == TEXT_FITTED); CHECK(text_visible() == TEXT_WHOLE);   /* \x01: changed to fit */
     CHECK(text_chars()[5] == ' ');
     tap(1, 1); CHECK(text_visible() == TEXT_NONE); CHECK(!pouring());                  /* only removed */
-    CHECK(text_set(TEXT_TURNS, 60, hello, 5) == TEXT_REFUSED);                          /* no new text for 60 s */
-    run(59); CHECK(text_set(TEXT_TURNS, 60, hello, 5) == TEXT_REFUSED);
+    CHECK(text_set(TEXT_TURNS, 60, hello, 5) == TEXT_REFUSED);                          /* no new text for 10 s */
+    run(9); CHECK(text_set(TEXT_TURNS, 60, hello, 5) == TEXT_REFUSED);
     run(1.5); tap(1, 1); CHECK(pouring());
     CHECK(text_set(TEXT_TURNS, 60, hello, 5) == TEXT_SHOWN); tap(1, 1); CHECK(!pouring()); CHECK(text_visible() == TEXT_NONE);  /* stops the drink */
     run(61);
@@ -723,16 +723,15 @@ static void t_text(void)                /* module text: a key only removes it; l
     CHECK(text_set(TEXT_TURNS, 0, hello, 40) == TEXT_FITTED);
     int i = last_event(EVENT_TEXT_GONE); CHECK(i >= 0 && event_log[i].arg == TEXT_GONE_REPLACED);
 }
-static void t_reteach(void)             /* a new teach replaces the dose, its limit and its weight */
+static void t_reteach(void)             /* a new teach replaces the dose and the weight */
 {
     on_with_scale();
-    doses.dose[0] = 999; weights.taught[0] = 999; weights.weight[0] = 800;        /* as changed by a module */
+    doses.dose[0] = 999; weights.weight[0] = 800;                     /* as changed by a module */
     scale_feed = false; run(1); teach(1, 120, 2);
-    CHECK(doses.dose[0] == 120); CHECK(weights.taught[0] == 120); CHECK(weights.weight[0] == 0);
+    CHECK(doses.dose[0] == 120); CHECK(weights.weight[0] == 0);
     scale_feed = true; run(1); teach(1, 130, 2);
-    CHECK(doses.dose[0] == 130); CHECK(weights.taught[0] == 130); CHECK(weights.weight[0] >= 250);
+    CHECK(doses.dose[0] == 130); CHECK(weights.weight[0] >= 250);
     CHECK(ee[0x5D] == 130 && ee[0x5E] == 0);                          /* stored, not only in RAM */
-    CHECK(ee[0x30A] == 130 && ee[0x30B] == 0);
 }
 static void t_weights_damaged(void) { CHECK(weights.weight[0] == 0 && weights.scale_on == 1 && weights.backup_percent == 120); CHECK(!alarm_active(ALARM_CORRUPT_DATA)); }
 
@@ -826,7 +825,7 @@ int main(void)
     fresh(); boot("FN + 4: scale on and off ...", t_fn4, 0);
              boot("  ... still off after a power cut", t_fn4_kept, 0);
     fresh(); boot("module text: a key only removes it; limits; menus hide it", t_text, 0);
-    fresh(); boot("teaching again replaces dose, limit and weight", t_reteach, 0);
+    fresh(); boot("teaching again replaces dose and weight", t_reteach, 0);
     fresh(); ee[0x300] = 0x77; boot("weights damaged: all off, no alarm", t_weights_damaged, 0);
     fresh(); boot("temperatures match the PT1000 standard", t_formula, 0);
              boot("all texts fit the display", t_texts, 0);

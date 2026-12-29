@@ -11,7 +11,7 @@
 
 #define TEXT_TURNS_MAX_S  600           /* taking turns: 10 minutes */
 #define TEXT_WHOLE_MAX_S  30            /* whole display: it hides the temperatures */
-#define TEXT_WAIT_S       60            /* removed with a key: the user has seen enough */
+#define TEXT_WAIT_S       10            /* removed with a key: the user has seen it */
 
 static uint8_t  notice, notice_timer;
 static uint8_t  asked, ask_timer;

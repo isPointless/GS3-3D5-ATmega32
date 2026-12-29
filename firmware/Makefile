@@ -5,9 +5,8 @@
 MCU     = atmega32
 F_CPU   = 11059200UL
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -std=gnu11 -Os -Wall -Wextra \
-          -ffunction-sections -fdata-sections -fshort-enums -flto -Isrc \
-          -mcall-prologues -mrelax
-LDFLAGS = -mmcu=$(MCU) -Os -flto -Wl,--gc-sections -mcall-prologues -mrelax
+          -ffunction-sections -fdata-sections -fshort-enums -flto -Isrc
+LDFLAGS = -mmcu=$(MCU) -Os -flto -Wl,--gc-sections
 
 # Listed by hand so that every build is the same. Add new files at the end.
 SRC = src/io/board.c src/core/brew.c src/io/flow.c src/vitals/heating.c \
