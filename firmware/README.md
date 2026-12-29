@@ -24,6 +24,8 @@ blocked on purpose (`tools/no_flash.py`).
 original firmware data, so it is not in this repository.
 
 Size: about 32,050 of 32,768 bytes flash (98%), 924 of 2,048 bytes RAM (45%, plus about 100 of stack).
+Flash is nearly full: if a change needs room, remove a language (about 1,250 bytes each), see
+`docs/planned-changes.md`.
 
 ## Layout
     src/main.c      The loop: the order in which everything runs

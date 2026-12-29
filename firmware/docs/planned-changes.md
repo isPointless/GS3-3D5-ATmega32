@@ -21,3 +21,9 @@ probe test, flowmeter pulses on the display after teaching.
 - Coffee safety thermostat tripped, with HALF heating: steam stays cold too, as in 1.16. This is fine.
 - Keys: FN combinations in any order within 0.4 s, single keys on release, stopping on the press,
   FN + power during a drink only stops the drink: built.
+- **Flash is nearly full** (v0.3: 32,048 of 32,768 bytes, 720 free). When a change needs more room,
+  the best option is to **remove languages**: each language takes about 1,250 bytes, and with one
+  language per build about 3 KB is free. Then make one release per language (Spanish could be
+  added that way). Not chosen, because weaker: compiler size options (`-mcall-prologues -mrelax`,
+  about 1.2 KB), and a language pack sent by the IoT module (no room for it in EEPROM or RAM,
+  and writing flash from the running program risks the program itself).
