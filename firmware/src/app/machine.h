@@ -15,6 +15,10 @@ typedef enum {              /* numbers are stored in EEPROM, do not change  */
     STATE_READY      = 6    /* on, boiler full, heaters may run             */
 } machine_state_t;
 
+/* Who switches on or off, for the serial link. Set just before the call. */
+enum { POWER_BY_KEY, POWER_BY_SCHEDULE, POWER_BY_MODULE, POWER_AT_START };
+extern uint8_t power_cause;
+
 machine_state_t machine_state(void);
 bool machine_is_on(void);
 bool machine_probe_test_levels(void);   /* probe test: second screen        */

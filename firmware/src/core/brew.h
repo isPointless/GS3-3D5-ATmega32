@@ -29,6 +29,20 @@ uint8_t brew_active_key(void);          /* key of the current or last shot */
 void    brew_forget_key(void);
 uint8_t brew_seconds(void);
 
+/* Brew by weight, see core/scale.h and docs/link-protocol.md. A key taught
+ * with a scale stops at its weight while the scale is live; its volume is
+ * the fallback, and WEIGHT_BACKUP_PERCENT of it the backup.                */
+enum { LIMIT_VOLUME, LIMIT_WEIGHT, LIMIT_VOLUME_SCALE_LOST };
+enum { END_VOLUME = 1, END_WEIGHT, END_KEY, END_MODULE, END_TIME, END_OFF,
+       END_PREBREW, END_BACKUP, END_FILL_TIMEOUT };
+uint8_t  brew_limit(void);              /* of the current or last shot */
+uint16_t brew_target_weight(void);      /* 0.1 g, 0 = none */
+uint16_t brew_pulses(void);             /* flowmeter, current or last shot */
+uint8_t  brew_end_reason(void);         /* why the last shot ended, 0 = none yet */
+bool     brew_needs_scale(uint8_t key); /* a weight key, scale switched on but not live */
+void     brew_request_volume(uint8_t key);  /* start it on its volume anyway */
+void     brew_stop_by_module(void);
+
 /* FN key tap timer: a tap starts a continuous shot, a hold opens a menu.   */
 extern uint8_t fn_timer;
 

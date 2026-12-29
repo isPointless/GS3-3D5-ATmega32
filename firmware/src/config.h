@@ -2,6 +2,9 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#define FIRMWARE_MAJOR 0
+#define FIRMWARE_MINOR 3
+
 /* ---- Keypad layout ----------------------------------------------------
  * Original keypad: power = key 6 (tea key), FN + key 3 = steam temperature
  * New keypad:      power = key 3,           FN + key 6 = steam temperature
@@ -164,5 +167,28 @@
 #define DRAIN_COUNTDOWN_S 5     /* after releasing the keys */
 #define DRAIN_LIMIT_S   180     /* the valve closes after this many seconds */
 #define DRAIN_MIN_TEMP  1000    /* 100.0 C: below this there is no pressure */
+
+/* ---- Serial link to an IoT module, and a scale (not in 1.16) -----------
+ * Protocol: docs/link-protocol.md. CN8, 9600 baud 8N1. Without a module
+ * nothing changes. 0 leaves it out; CN8 is then free for REQUIRE_RS232_ECHO. */
+#ifndef LINK_PROTOCOL
+#define LINK_PROTOCOL 1
+#endif
+#if LINK_PROTOCOL && REQUIRE_RS232_ECHO
+#error "LINK_PROTOCOL and REQUIRE_RS232_ECHO both use CN8: switch one off"
+#endif
+#define LINK_BAUD 9600
+
+/* FN + 4 switches the scale on and off. 0 = as 1.16: FN + 4 opens pre-brewing
+ * (which is also in the user menu).                                        */
+#ifndef FN4_SCALE
+#define FN4_SCALE 1
+#endif
+
+#define WEIGHT_BACKUP_PERCENT 120   /* a weight shot stops anyway here; default of setting 38 */
+#define WEIGHT_BUMP           20    /* 2.0 g between two readings is not coffee: a bump */
+#define WEIGHT_TEACH_MIN      50    /* 5.0 g: less in the cup when teaching = no scale */
+#define SCALE_TIMEOUT_MS      500   /* no fresh reading for this long = no scale */
+#define NO_SCALE_QUESTION_S   10    /* "NO SCALE, CONTINUE?" waits this long */
 
 #endif

@@ -16,7 +16,8 @@ SRC = src/io/board.c src/core/brew.c src/io/flow.c src/vitals/heating.c \
       src/core/settings.c src/core/statistics.c src/core/tea.c \
       src/io/timing.c src/vitals/water.c src/core/drain.c \
       src/display/texts.c src/io/temperature.c \
-      src/app/buttons.c src/core/warmup.c
+      src/app/buttons.c src/core/warmup.c \
+      src/core/scale.c src/app/notice.c
 HDR = $(wildcard src/*.h src/*/*.h)
 
 all: build/gs3core_power-key3.hex
@@ -34,7 +35,7 @@ build/gs3core_power-key6.elf: $(SRC) $(HDR) Makefile
 # All deliberate differences switched off, for test/compare.py
 AS116 = -DBOILER_DRAIN=0 -DSEPARATE_PID_GAINS=0 -DSTANDBY_AFTER_POWER_CUT=0 -DIGNORE_EARLY_FN_TAP=0 -DPT1000_FORMULA=0 -DCHECK_CLOCK_RUNS=0 \
         -DCHECK_ALL_SETTINGS=0 -DPREBREW_STOP_STOPS_PUMP=0 -DIGNORE_ZERO_DOSE=0 -DKEEP_SETTINGS_COPY=0 -DREQUIRE_RS232_ECHO=1 \
-        -DCOMBINATION_FIRST=0 -DTEACH_HOLD=50 -DTECH_MENU_HOLD=100 -DREADY_WITHIN=0 -DWARMUP_TIMER_S=0
+        -DCOMBINATION_FIRST=0 -DTEACH_HOLD=50 -DTECH_MENU_HOLD=100 -DREADY_WITHIN=0 -DWARMUP_TIMER_S=0 -DLINK_PROTOCOL=0 -DFN4_SCALE=0
 as116: $(SRC) $(HDR)
 	@mkdir -p build
 	avr-gcc $(CFLAGS) $(AS116) $(LDFLAGS) $(SRC) -lm -o build/as116_new.elf

@@ -10,6 +10,7 @@
 #include "io/outputs.h"
 #include "core/tea.h"
 #include "io/timing.h"
+#include "app/notice.h"
 
 static uint8_t dark;
 static void light(uint8_t mask, bool lit) { if (lit) dark &= ~mask; else dark |= mask; }
@@ -52,6 +53,7 @@ void leds_update(void)
         show_drinks();
         if (menu_is_teaching()) show_teach_mode();
         show_alarms();
+        if (question_key()) light(LED(question_key()), blink_fast < 3);
         if (drain_active()) light(LEDS_ALL, blink_fast < 3);
     }
     leds_set(dark);

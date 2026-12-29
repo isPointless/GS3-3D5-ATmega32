@@ -23,6 +23,7 @@
 static uint8_t window_timer;
 static uint8_t on_time[2];
 static uint8_t pause[2];
+static uint8_t output[2];               /* % of the window, for the serial link */
 static bool    ready;
 
 /* Which boilers use PID: any gain above zero. With all gains zero the
@@ -74,8 +75,10 @@ static void regulate(uint8_t b)
     if (!uses_pid(b)) {
         if (measured > setpoint) heater_set(b, false);
         else                     heater_request_on(b);
+        output[b] = heater_is_on(b) ? 100 : 0;
     } else if (window_timer == 0) {
         on_time[b] = pid_on_time(b, setpoint, measured, PID_WINDOW);
+        output[b] = on_time[b] * (100 / PID_WINDOW);
     } else if (on_time[b]) {
         heater_request_on(b);
     } else {
@@ -113,6 +116,7 @@ void heating_update(void)
     if (!machine_is_on() || !water_boiler_filled() || alarm_active(ALARMS_BLOCKING_HEAT)) {
         heater_set(COFFEE, false);
         heater_set(STEAM, false);
+        output[COFFEE] = output[STEAM] = 0;
         return;
     }
 
@@ -120,9 +124,10 @@ void heating_update(void)
     regulate(COFFEE);
 
     bool wait_for_coffee = settings.one_heater_at_a_time && heater_is_on(COFFEE);
-    if (wait_for_coffee || !water_steam_heating_allowed())
+    if (wait_for_coffee || !water_steam_heating_allowed()) {
         heater_set(STEAM, false);
-    else
+        output[STEAM] = 0;
+    } else
         regulate(STEAM);
 
     if (window_timer == 0) window_timer = PID_WINDOW;
@@ -130,6 +135,8 @@ void heating_update(void)
 
 /* A heater that is off because the regulation says so is not blocked: with
  * HALF heating the steam heater also just waits for the coffee heater.      */
+uint8_t heating_output(uint8_t boiler) { return output[boiler]; }
+
 bool heating_blocked(void)
 {
     return !machine_is_on() || !water_boiler_filled() || alarm_active(ALARMS_BLOCKING_HEAT);

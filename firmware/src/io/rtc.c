@@ -11,6 +11,7 @@
 
 clock_time_t clock_now;
 static uint8_t raw[7];                  /* BCD registers 0-6 */
+const uint8_t *rtc_registers(void) { return raw; }
 
 static void bus_wait(void) { _delay_us(4); }
 static void scl(bool high) { if (high) PORTD |= _BV(RTC_SCL); else PORTD &= ~_BV(RTC_SCL); bus_wait(); }

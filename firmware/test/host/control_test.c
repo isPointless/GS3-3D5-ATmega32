@@ -28,6 +28,9 @@
 #include "vitals/alarms.h"
 #include "vitals/heating.h"
 #include "vitals/water.h"
+#include "rs232/link.h"
+#include "core/scale.h"
+#include "app/notice.h"
 
 volatile uint8_t PORTA, PORTB, PORTC, PORTD, DDRA, DDRB, DDRC, DDRD, PINA, PINB = 255, PIND, TCNT0, TCCR0, TIMSK;
 uint8_t *ee; int ee_writes_left = -1; uint16_t alarms; clock_time_t clock_now;
@@ -39,6 +42,17 @@ bool tank_probe_wet(void) { return tank_wet; }
 uint16_t temperature(uint8_t b) { return b == STEAM ? steam : coffee; }
 void sensors_restart_coffee_probe_check(void) { }
 bool link_confirm(uint8_t k) { return true; }
+/* The serial link: events are kept, so the tests can look for them. */
+static struct { uint8_t code, arg; uint16_t value, value2; } event_log[256];
+static int events;
+void link_event(uint8_t c, uint8_t a, uint16_t v, uint16_t w) { event_log[events++ & 255] = (typeof(event_log[0])){ c, a, v, w }; }
+void link_setting_changed(uint8_t id, uint16_t v) { link_event(EVENT_SETTING, id, v, 0); }
+void link_item_changed(uint8_t item) { (void)item; }
+static int last_event(uint8_t code)       /* index in the log, -1 = none */
+{
+    for (int i = events - 1; i >= 0 && i > events - 256; i--) if (event_log[i & 255].code == code) return i & 255;
+    return -1;
+}
 void rtc_set(uint8_t h, uint8_t m, uint8_t d) { clock_now.hour = h; clock_now.minute = m; clock_now.weekday = d; }
 void rtc_poll(void) { }  void rtc_decode(void) { }  void rtc_set_default_time(void) { }
 bool rtc_minute_changed(void) { bool m = minute; minute = false; return m; }
@@ -47,6 +61,8 @@ uint16_t rtc_read_word(uint8_t a) { return 0; }  void rtc_write_word(uint8_t a, 
 static bool valve(void) { return relay_is_on(RELAY_TEA_VALVE); }
 static bool heat(void)  { return relay_is_on(RELAY_STEAM_HEATER) || coffee_heater_is_on(); }
 static long bad_with_valve, heated;
+static bool    scale_feed;              /* a pretend scale: reports every 0.1 s */
+static int16_t scale_reading;
 
 static void run(double seconds)
 {
@@ -54,7 +70,8 @@ static void run(double seconds)
         TIMER0_OVF_vect();
         if (timing_tick_due()) {
             machine_tick(); water_tick(); heating_tick(); flow_tick(); brew_tick(); tea_tick(); drain_tick();
-            menu_tick(); buttons_tick(); timing_blink_tick();
+            menu_tick(); buttons_tick(); timing_blink_tick(); notice_tick();
+            if (scale_feed) scale_receive(1, scale_reading);
             if (timing_second_due()) { water_second(); brew_second(); menu_second(); warmup_second(); }
         }
         machine_startup(); keypad_poll(); warmup_update(); drain_update(); menu_handle_fn(); menu_update(); machine_update();
@@ -461,11 +478,13 @@ static void t_combinations(void)        /* all FN combinations, every order and 
         for (int g = 0; g < 9; g++) for (int h = 0; h < 4; h++) {
             static const double gaps[9] = { 0, 0.01, 0.02, 0.04, 0.08, 0.15, 0.25, 0.35, 1.0 }, both[4] = { 0.09, 0.15, 0.3, 0.8 };
             int k = other[i]; double gap = gaps[g];
+            uint8_t scale_before = weights.scale_on;
             if (gap > 0.4 && !fn_first) continue;
             two_keys(fn_first ? KEY_FN : k, fn_first ? k : KEY_FN, gap, both[h], up == 0 ? 0 : up == 1 ? KEY_FN : k); n++;
             bool ok = k == KEY_POWER ? !machine_is_on() && !wet()
                     : k == 1 ? brew_phase() >= BREW_CLEAN_ON && !tea_running()
-                    : menu_is_editing() && !wet() && menu_edit_item() == (k == 2 ? EDIT_COFFEE_TEMP : k == 4 ? EDIT_PREBREW : EDIT_STEAM_TEMP);
+                    : k == 4 ? (FN4_SCALE ? weights.scale_on != scale_before && !menu_active() : menu_edit_item() == EDIT_PREBREW) && !wet()
+                    : menu_is_editing() && !wet() && menu_edit_item() == (k == 2 ? EDIT_COFFEE_TEMP : EDIT_STEAM_TEMP);
             if (!ok) { printf("    key %d fn_first %d gap %.2f both %.2f up %d\n", k, fn_first, gap, both[h], up); failed = 1; }
             ready_again();
         }
@@ -592,6 +611,117 @@ static void t_texts(void)
     }
 }
 
+
+/* ---- Brew by weight (docs/link-protocol.md) ---- */
+/* Flowmeter pulses, 40 per second, and the cup gets heavier: at 0.3 g per
+ * pulse 1.2 g per 0.1 s, below the 2.0 g of a bump.                         */
+static void pour(int n, int tenths_per_pulse)
+{
+    while (n--) { scale_reading += tenths_per_pulse; PIND = 1 << 6; run(0.0125); PIND = 0; run(0.0125); }
+}
+static void on_with_scale(void) { scale_feed = true; scale_reading = 3000; tap(KEY_POWER, 1); run(10); }
+static void teach(int key, int n, int tenths_per_pulse)
+{
+    keys(K(KEY_FN), 3); CHECK(menu_is_teaching());
+    tap(key, 1); CHECK(brew_running()); pour(n, tenths_per_pulse); tap(key, 1); CHECK(!brew_running());
+    run(31); CHECK(!menu_active());
+}
+static void t_volume_key(void)          /* no weight taught: exactly as before, scale or not */
+{
+    on_with_scale(); CHECK(scale_live());
+    tap(1, 1); CHECK(pouring()); CHECK(brew_limit() == LIMIT_VOLUME);
+    pour(109, 3); run(0.2); CHECK(pouring()); pour(2, 3); run(0.2);
+    CHECK(!pouring()); CHECK(brew_end_reason() == END_VOLUME); CHECK(question_key() == 0);
+}
+static void t_teach_scale(void)         /* with a scale: volume and weight; without: weight cleared */
+{
+    on_with_scale();
+    teach(1, 150, 2);                   /* 150 pulses, 30.0 g */
+    CHECK(doses.dose[0] == 150); CHECK(weights.weight[0] >= 290 && weights.weight[0] <= 300);
+    int i = last_event(EVENT_SETTING); CHECK(i >= 0 && event_log[i].arg == SETTING_WEIGHT && event_log[i].value == weights.weight[0]);
+    scale_feed = false; run(1); CHECK(!scale_live());
+    teach(1, 140, 2);
+    CHECK(doses.dose[0] == 140); CHECK(weights.weight[0] == 0);
+    scale_feed = true; run(1); teach(2, 100, 0);       /* scale live but nothing in the cup */
+    CHECK(doses.dose[1] == 100); CHECK(weights.weight[1] == 0);
+}
+static void t_weight_shot(void)         /* stops when the taught weight is passed, not at the volume */
+{
+    on_with_scale(); doses.dose[0] = 200; weights.weight[0] = 360;
+    tap(1, 1); CHECK(brew_limit() == LIMIT_WEIGHT); CHECK(brew_target_weight() == 360);
+    pour(100, 3); run(0.3); CHECK(pouring());           /* 30.0 g */
+    pour(25, 3); run(0.3);                              /* 37.5 g: passed */
+    CHECK(!pouring()); CHECK(brew_end_reason() == END_WEIGHT); CHECK(notice_shown() == NOTICE_NONE);
+    int i = last_event(EVENT_SHOT_END); CHECK(i >= 0 && event_log[i].arg == END_WEIGHT && event_log[i].value2 >= 360);
+}
+static void t_no_scale(void)            /* a weight key without a live scale asks first */
+{
+    tap(KEY_POWER, 1); run(10); weights.weight[0] = 360; CHECK(!scale_live());
+    tap(1, 1); CHECK(!pouring()); CHECK(question_key() == 1);
+    tap(1, 1); CHECK(pouring()); CHECK(question_key() == 0); CHECK(brew_limit() == LIMIT_VOLUME);
+    pour(110, 0); run(0.3); CHECK(!pouring()); CHECK(brew_end_reason() == END_VOLUME);
+    tap(1, 1); CHECK(question_key() == 1); tap(2, 1); CHECK(question_key() == 0); CHECK(pouring());   /* other key: its own job */
+    CHECK(brew_active_key() == 2); tap(2, 1); run(1);
+    tap(1, 1); CHECK(question_key() == 1); run(NO_SCALE_QUESTION_S + 0.5); CHECK(question_key() == 0); CHECK(!pouring());
+    weights.scale_on = 0; tap(1, 1); CHECK(pouring()); CHECK(question_key() == 0);    /* scale off: no question */
+}
+static void t_scale_lost(void)          /* lost halfway: on to the volume; lost after it: stop at once */
+{
+    on_with_scale(); doses.dose[0] = 200; weights.weight[0] = 600;
+    tap(1, 1); pour(100, 2); scale_feed = false; run(0.7); CHECK(pouring()); CHECK(brew_limit() == LIMIT_VOLUME_SCALE_LOST);
+    pour(98, 0); run(0.2); CHECK(pouring()); pour(3, 0); run(0.2); CHECK(!pouring()); CHECK(brew_end_reason() == END_VOLUME);
+    scale_feed = true; run(1);
+    tap(1, 1); pour(210, 1); CHECK(pouring()); scale_feed = false; run(0.7); CHECK(!pouring()); CHECK(brew_end_reason() == END_VOLUME);
+}
+static void t_bumps(void)               /* a cup put down or lifted: the weight in the cup doesn't jump */
+{
+    on_with_scale(); doses.dose[0] = 300; weights.weight[0] = 360;
+    tap(1, 1); pour(50, 2); int16_t before = scale_in_cup();
+    scale_reading += 2500; run(0.3); CHECK(pouring()); CHECK(scale_in_cup() == before);
+    scale_reading -= 2500; run(0.3); CHECK(pouring()); CHECK(scale_in_cup() == before);
+    pour(140, 2); run(0.3); CHECK(!pouring()); CHECK(brew_end_reason() == END_WEIGHT);
+}
+static void t_backup(void)              /* the weight never rises: stops at 120 % of the volume */
+{
+    on_with_scale(); doses.dose[0] = 200; weights.weight[0] = 360;
+    tap(1, 1); pour(239, 0); run(0.2); CHECK(pouring()); pour(2, 0); run(0.2);
+    CHECK(!pouring()); CHECK(brew_end_reason() == END_BACKUP); CHECK(notice_shown() == NOTICE_STOPPED_VOLUME);
+    run(3.2); CHECK(notice_shown() == NOTICE_NONE);
+    weights.backup_percent = 150; tap(1, 1); pour(299, 0); run(0.2); CHECK(pouring()); pour(2, 0); run(0.2);
+    CHECK(brew_end_reason() == END_BACKUP);
+}
+static void t_weight_stops(void)        /* keys, the module and switching off stop a weight shot */
+{
+    on_with_scale(); doses.dose[0] = 300; weights.weight[0] = 600;
+    tap(1, 1); pour(20, 2); tap(2, 1); CHECK(!pouring()); CHECK(brew_end_reason() == END_KEY); run(1);
+    tap(1, 1); pour(20, 2); brew_stop_by_module(); run(0.2); CHECK(!pouring()); CHECK(brew_end_reason() == END_MODULE); run(1);
+    tap(1, 1); pour(20, 2); two_keys(KEY_FN, KEY_POWER, 0.1, 0.2, 0); run(0.5);
+    CHECK(!pouring()); CHECK(!brew_running());
+}
+static void t_fn4(void)                 /* FN + 4 switches the scale, remembered */
+{
+    tap(KEY_POWER, 1); run(10); CHECK(weights.scale_on == 1);
+    two_keys(KEY_FN, 4, 0.1, 0.2, 0); CHECK(weights.scale_on == 0); CHECK(notice_shown() == NOTICE_SCALE_OFF);
+    CHECK(!menu_active()); run(2.2); CHECK(notice_shown() == NOTICE_NONE);
+}
+static void t_fn4_kept(void) { CHECK(weights.scale_on == 0); }
+static void t_text(void)                /* module text: a key only removes it; limits */
+{
+    static const uint8_t hello[] = "Hello\x01world";
+    tap(KEY_POWER, 1); run(10);
+    CHECK(text_set(TEXT_WHOLE, 10, hello, 11)); CHECK(text_visible() == TEXT_WHOLE);   /* \x01: changed to fit */
+    CHECK(text_chars()[5] == ' ');
+    tap(1, 1); CHECK(text_visible() == TEXT_NONE); CHECK(!pouring());                  /* only removed */
+    tap(1, 1); CHECK(pouring());
+    CHECK(!text_set(TEXT_TURNS, 60, hello, 5)); tap(1, 1); CHECK(!pouring()); CHECK(text_visible() == TEXT_NONE);  /* stops the drink */
+    CHECK(text_set(TEXT_WHOLE, 600, hello, 5)); run(29.5); CHECK(text_visible()); run(1); CHECK(!text_visible());  /* at most 30 s */
+    keys(K(KEY_FN), 3); CHECK(menu_is_teaching());
+    CHECK(!text_set(TEXT_TURNS, 5, hello, 5)); CHECK(!text_visible());                /* menus hide it */
+    CHECK(text_set(TEXT_TURNS, 0, hello, 40));
+    int i = last_event(EVENT_TEXT_GONE); CHECK(i >= 0 && event_log[i].arg == TEXT_GONE_REPLACED);
+}
+static void t_weights_damaged(void) { CHECK(weights.weight[0] == 0 && weights.scale_on == 1 && weights.backup_percent == 120); CHECK(!alarm_active(ALARM_CORRUPT_DATA)); }
+
 static int total, bad;
 static void boot(const char *name, void (*test)(void), uint8_t held)
 {
@@ -671,6 +801,18 @@ int main(void)
     fresh(); boot("lights on within 1 C of the coffee temperature", t_ready_light, 0);
     fresh(); boot("warm-up timer: 5 minutes, READY, then a key", t_warmup, 0);
     fresh(); boot("warm-up timer: every key removes it, none when warm", t_warmup_keys, 0);
+    fresh(); boot("scale: a key without weight is the normal volume shot", t_volume_key, 0);
+    fresh(); boot("scale: teaching stores the weight, or clears it", t_teach_scale, 0);
+    fresh(); boot("scale: stops at the taught weight", t_weight_shot, 0);
+    fresh(); boot("scale: NO SCALE question, same key, other key, 10 s, scale off", t_no_scale, 0);
+    fresh(); boot("scale: lost halfway goes on to the volume", t_scale_lost, 0);
+    fresh(); boot("scale: a cup put down or lifted is not coffee", t_bumps, 0);
+    fresh(); boot("scale: volume backup 120 %, Stopped: volume", t_backup, 0);
+    fresh(); boot("scale: keys, module and off stop a weight shot", t_weight_stops, 0);
+    fresh(); boot("FN + 4: scale on and off ...", t_fn4, 0);
+             boot("  ... still off after a power cut", t_fn4_kept, 0);
+    fresh(); boot("module text: a key only removes it; limits; menus hide it", t_text, 0);
+    fresh(); ee[0x300] = 0x77; boot("weights damaged: all off, no alarm", t_weights_damaged, 0);
     fresh(); boot("temperatures match the PT1000 standard", t_formula, 0);
              boot("all texts fit the display", t_texts, 0);
     printf("%d of %d passed\n", total - bad, total);

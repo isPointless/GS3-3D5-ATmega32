@@ -24,6 +24,8 @@ isn't ours to share.
 - After teaching a dose, the display shows the flowmeter count: `OK  165 ticks`
 - Test screens for the temperature and water level probes
 - A second copy of your settings, which repairs damage
+- A connection for an IoT module (for example an ESP32): switch on and off, settings, messages,
+  and a Bluetooth scale that stops shots by weight
 
 All buttons and menus: [the manual](firmware/README.md).
 

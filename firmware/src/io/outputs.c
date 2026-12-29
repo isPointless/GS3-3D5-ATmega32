@@ -67,6 +67,8 @@ void coffee_heater_set(bool on)
     else    leds_and_coffee &= ~COFFEE_HEATER;
 }
 bool coffee_heater_is_on(void) { return (leds_and_coffee & COFFEE_HEATER) != 0; }
+uint8_t outputs_sent_relays(void) { return sent_relays; }
+uint8_t outputs_sent_leds(void)   { return sent_leds; }
 
 void leds_set(uint8_t dark_mask)
 {

@@ -35,4 +35,6 @@ void coffee_heater_set(bool on);
 bool coffee_heater_is_on(void);
 
 void leds_set(uint8_t dark_mask);         /* 1 = dark, as on the wires */
+uint8_t outputs_sent_relays(void);        /* as in the shift registers, for debugging */
+uint8_t outputs_sent_leds(void);
 #endif

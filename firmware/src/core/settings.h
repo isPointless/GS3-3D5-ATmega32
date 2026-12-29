@@ -60,12 +60,21 @@ typedef struct __attribute__((packed)) {
     uint32_t total_b;
     } counters_t;
 
+/* Brew by weight (not in 1.16, which leaves this EEPROM area alone). */
+typedef struct __attribute__((packed)) {
+    uint16_t weight[4];                  /* keys 1-4: 0.1 g in the cup when the valve
+                                          * closes; 0 = the key stops at its volume */
+    uint8_t  scale_on;                   /* FN + 4 */
+    uint8_t  backup_percent;             /* a weight shot stops anyway at this % of the volume */
+} weights_t;
+
 typedef struct { uint16_t coffee_max, coffee_min, steam_max, steam_min, band_max, band_min, offset_max; } limits_t;
 
 extern settings_t settings;
 extern doses_t    doses;
 extern schedule_t schedule;
 extern counters_t counters;
+extern weights_t  weights;
 
 void settings_load(void);                /* read and check everything */
 void settings_load_sensitivity(void);    /* only this one; writes nothing */

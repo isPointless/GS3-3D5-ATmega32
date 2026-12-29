@@ -18,6 +18,8 @@
 #include "core/tea.h"
 #include "core/warmup.h"
 #include "vitals/heating.h"
+#include "app/notice.h"
+#include "core/scale.h"
 
 static void text(uint8_t line, uint8_t column, PGM_P s)
 {
@@ -315,15 +317,44 @@ static void show_probe_test(void)
     }
 }
 
-/* After teaching a drink: "OK  123 ticks", the flowmeter pulses that were stored.
- * Hot water runs on time: "OK   12 s".                                      */
+/* "18.4g", ending in last_column. */
+static void grams(uint8_t line, uint8_t last_column, int16_t v)
+{
+    tenths(line, last_column - 1, v > 0 ? v : 0);
+    lcd_text[line][last_column] = 'g';
+}
+
+/* "Shot  23 s 18.4g": with a live scale also the weight in the cup. */
+static void show_shot(void)
+{
+    bool weigh = scale_live();
+    uint8_t s = brew_seconds();
+    show(1, 0, settings.show_shot_timer && !weigh ? T_SHOT : T_SHOT_PLAIN);
+    if (settings.show_shot_timer) {
+        if (!weigh) { number(1, 9, s, 3, ' '); return; }
+        number(1, 7, s, s >= 100 ? 3 : 2, ' ');
+        lcd_text[1][9] = 's';
+    }
+    if (weigh) grams(1, 15, scale_in_cup());
+}
+
+/* After teaching a drink: "OK  123 ticks", the flowmeter pulses that were stored,
+ * with a scale "OK  123t   36.2g". Hot water runs on time: "OK   12 s".     */
 static bool show_teach_result(void)
 {
     if (!menu_is_teaching() || !drinks_idle()) return false;
+    uint8_t key = brew_active_key();
     switch (teach_result) {
     case TEACH_DOSE:
+        if (key && key <= 4 && weights.weight[key - 1]) {
+            text(1, 0, PSTR("OK"));
+            number(1, 6, doses.dose[key - 1], 4, ' ');
+            lcd_text[1][7] = 't';
+            grams(1, 15, weights.weight[key - 1]);
+            return true;
+        }
         show(1, 0, T_TAUGHT);
-        number(1, 6, doses.dose[brew_active_key() - 1], 4, ' ');
+        number(1, 6, doses.dose[key - 1], 4, ' ');
         return true;
     case TEACH_TIME:
         text(1, 0, PSTR("OK      s"));
@@ -366,6 +397,7 @@ void screen_update(void)
     if (machine_state() == STATE_RESET_DONE) { show(0, 0, T_RESET_DONE); show(1, 0, T_SWITCH_OFF_ON); return; }
     if (menu_is_editing()) { show_editor(); return; }
     if (show_drain()) return;
+    if (question_key() && machine_is_on()) { show(0, 0, T_NO_SCALE); show(1, 0, T_CONTINUE); return; }
 
     if (menu_is_teaching()) {
         show(0, 0, T_TEACH);
@@ -378,14 +410,30 @@ void screen_update(void)
         show_clock(0, colon);
     }
 
-    if ((alternate & 0x10) && show_alarm(1, alternate & 0x20)) return;     /* swaps every 1.6 s */
+    /* A module text: on the whole display, or taking turns with the lower
+     * line. Machine alarms still get their turn on the lower line.         */
+    uint8_t module_text = text_visible();
+    if (module_text == TEXT_WHOLE) memcpy(lcd_text[0], text_chars(), LCD_COLUMNS);
+
+    bool turn = alternate & 0x10;                                       /* swaps every 1.6 s */
+    if (turn && show_alarm(1, alternate & 0x20)) return;
+
+    notice_t notice = notice_shown();
+    if (notice) {
+        show(1, 0, notice == NOTICE_STOPPED_VOLUME ? T_STOPPED_VOLUME
+                 : notice == NOTICE_SCALE_ON ? T_SCALE_ON : T_SCALE_OFF);
+        return;
+    }
+    if (module_text == TEXT_WHOLE || (module_text == TEXT_TURNS && turn)) {
+        memcpy(lcd_text[1], text_chars() + (module_text == TEXT_WHOLE ? LCD_COLUMNS : 0), LCD_COLUMNS);
+        return;
+    }
 
     if (!machine_is_on()) {
         show(1, 0, T_STANDBY);                                      /* "OFF        09:00" */
         show_clock(1, colon);
     } else if (brew_running()) {
-        show(1, 0, settings.show_shot_timer ? T_SHOT : T_SHOT_PLAIN);
-        if (settings.show_shot_timer) number(1, 9, brew_seconds(), 3, ' ');
+        show_shot();
     } else if (tea_running()) {
         show(1, 0, T_HOT_WATER);
     } else if (show_teach_result()) {

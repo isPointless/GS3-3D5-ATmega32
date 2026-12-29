@@ -3,6 +3,8 @@
 #include "app/buttons.h"
 #include "app/machine.h"
 #include "app/menu.h"
+#include "app/notice.h"
+#include "core/scale.h"
 #include "core/brew.h"
 #include "core/drain.h"
 #include "core/tea.h"
@@ -17,6 +19,7 @@ static bool     fn_waiting;             /* the same for FN */
 static uint8_t  fn_held_time;           /* 0.1 s */
 static uint8_t  stop_key;               /* just stopped a drink, still down */
 static uint16_t stopped_at;
+static uint8_t  confirmed;              /* pressed again during its NO SCALE question */
 
 void buttons_tick(void)
 {
@@ -26,7 +29,7 @@ void buttons_tick(void)
 
 static bool in_time(uint16_t since) { return (uint16_t)(millis() - since) < COMBINATION_TIME_MS; }
 
-static void forget(void) { waiting = stop_key = 0; fn_waiting = false; }
+static void forget(void) { waiting = stop_key = confirmed = 0; fn_waiting = false; }
 
 /* A key that has just gone down, too short to be sure yet. */
 static bool key_coming(void)
@@ -52,14 +55,29 @@ static void single(uint8_t key)
         return;
     }
     if (menu_active() && !drinks_idle()) return;        /* teaching: one drink at a time */
-    if (key == KEY_TEA)       tea_start();
-    else if (!brew_running()) brew_request(key);
+    uint8_t again = confirmed;
+    confirmed = 0;
+    if (key == KEY_TEA)        tea_start();
+    else if (brew_running())   return;
+    else if (key == again)     { if (scale_live()) brew_request(key); else brew_request_volume(key); }
+    else if (!menu_active() && brew_needs_scale(key)) question_ask(key);
+    else                       brew_request(key);
+}
+
+/* A key during the NO SCALE question: the same key confirms it. */
+static void answer_question(uint8_t key)
+{
+    uint8_t asked = question_key();
+    if (!asked) return;
+    if (key == asked) confirmed = key;
+    question_end(key == asked);
 }
 
 static void stop_tea(void) { if (tea_running()) tea_stop(); }
 
 static void combination(uint8_t key)
 {
+    confirmed = 0;
     if (!machine_is_on() || menu_active()) return;
     if (!drinks_idle()) {
         if (key == KEY_POWER) stop_tea();
@@ -80,7 +98,7 @@ static void stopped_by(uint8_t key)
     stopped_at = millis();
 }
 
-static void check_stop(void)
+static bool check_stop(void)
 {
     if (brew_running()) {
         for (uint8_t key = 1; key <= KEY_FN; key++) {
@@ -89,13 +107,26 @@ static void check_stop(void)
             if (!with_fn)              brew_stop(key);
             else if (key == KEY_POWER) stop_tea();
             stopped_by(key);
-            return;
+            return true;
         }
     }
     if (tea_running() && key_take_press(KEY_TEA)) {
         tea_stop();
         stopped_by(KEY_TEA);
+        return true;
     }
+    return false;
+}
+
+/* A module text on the display: a key only removes it. */
+static bool remove_text(void)
+{
+    if (!text_visible()) return false;
+    bool pressed = false;
+    for (uint8_t key = 1; key <= KEY_COUNT; key++)
+        if (key_take_press(key)) pressed = true;
+    if (pressed) { forget(); text_remove(TEXT_GONE_KEY); }
+    return pressed;
 }
 
 /* Keys pressed together with the one that stopped the drink: ignored. Only
@@ -114,12 +145,14 @@ static void drop_keys_after_stop(void)
 static void check_presses(void)
 {
     if (key_take_press(KEY_FN)) {
+        answer_question(KEY_FN);
         fn_waiting = !waiting;
         if (waiting) combination(waiting);
         waiting = 0;
     }
     for (uint8_t key = 1; key <= KEY_COUNT; key++) {
         if (key == KEY_FN || !key_take_press(key)) continue;
+        answer_question(key);
         bool fn_used = key_held(KEY_FN) && !fn_waiting && fn_held_time < FN_STUCK;
         if (fn_waiting) {
             fn_waiting = false;
@@ -152,7 +185,10 @@ void buttons_update(void)
 {
     bool in_menu = menu_active() && !menu_is_teaching();
     if (!machine_started() || drain_active() || in_menu) { forget(); return; }
-    check_stop();
+    if (check_stop()) text_remove(TEXT_GONE_KEY);
+    if (remove_text()) return;
+    for (uint8_t key = 1; key <= KEY_COUNT; key++)
+        if (key_fresh(key)) notice_clear();             /* the key still does its job */
     drop_keys_after_stop();
     check_presses();
     check_releases();

@@ -6,6 +6,7 @@
  * The outputs are published as one set at the end of every loop.           */
 #include <avr/interrupt.h>
 #include <avr/wdt.h>
+#include "app/notice.h"
 #include "vitals/alarms.h"
 #include "io/board.h"
 #include "core/brew.h"
@@ -31,6 +32,26 @@
 
 uint16_t alarms;
 
+/* For the serial link's DEBUG answer. */
+uint8_t  reset_cause;
+uint16_t loop_longest_ms;
+
+/* Free RAM is filled with a pattern before main() runs; what is still the
+ * pattern later has never been used by the stack.                          */
+extern uint8_t __heap_start;
+void paint_stack(void) __attribute__((naked, used, section(".init3")));
+void paint_stack(void)
+{
+    for (uint8_t *p = &__heap_start; p < (uint8_t *)SP; p++) *p = 0xAA;
+}
+
+uint16_t stack_unused(void)
+{
+    uint16_t n = 0;
+    for (const uint8_t *p = &__heap_start; p <= (uint8_t *)RAMEND && *p == 0xAA; p++) n++;
+    return n;
+}
+
 static void run_timers(void)            /* every 0.1 s */
 {
     machine_tick();
@@ -44,6 +65,7 @@ static void run_timers(void)            /* every 0.1 s */
     menu_tick();
     buttons_tick();
     timing_blink_tick();
+    notice_tick();
     if (timing_second_due()) {
         water_second();
         brew_second();
@@ -55,6 +77,8 @@ static void run_timers(void)            /* every 0.1 s */
 
 int main(void)
 {
+    reset_cause = MCUCSR & 0x0F;        /* power-on, reset pin, brown-out, watchdog */
+    MCUCSR = 0;
     wdt_enable(WDTO_2S);
     board_init();
     outputs_init();
@@ -65,6 +89,7 @@ int main(void)
     lcd_init();
 
     for (;;) {
+        uint16_t loop_start = millis();
         /* The watchdog restarts the chip after 2 s. It is only reset on a timer
          * tick, so a stopped timer interrupt (relays no longer updated) also
          * leads to a restart, with everything off.                          */
@@ -94,8 +119,11 @@ int main(void)
         if (COMBINATION_FIRST) buttons_update();
         else                   brew_handle_keys();
         brew_update();
+        link_update();
 
         outputs_commit();
         if (tick) screen_update();
+        uint16_t took = millis() - loop_start;
+        if (took > loop_longest_ms) loop_longest_ms = took;
     }
 }

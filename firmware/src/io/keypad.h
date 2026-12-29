@@ -18,4 +18,5 @@ bool key_long(uint8_t key);          /* down for about 0.15 s or more       */
 bool key_up(uint8_t key);            /* fully released                      */
 bool key_unsure(uint8_t key);        /* just went down, not debounced yet   */
 void key_mark_long(uint8_t key);     /* treat as already handled            */
+uint8_t keypad_raw(void);            /* last scan, bit 0 = key 1, 1 = down  */
 #endif

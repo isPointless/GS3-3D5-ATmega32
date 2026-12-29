@@ -12,6 +12,8 @@
 #include "core/tea.h"
 #include "io/timing.h"
 #include "vitals/pid.h"
+#include "core/scale.h"
+#include "rs232/link.h"
 
 #define MENU_TIMEOUT    SECONDS(60)
 #define TEACH_WAIT_S    30
@@ -248,6 +250,7 @@ static void edit(void)
     }
     if (key_take_press(KEY_ENTER)) {
         item_save();
+        link_item_changed(item);
         timeout = MENU_TIMEOUT;
         if (item == EDIT_NAME || item == EDIT_PHONE) {
             name_position = (name_position + 1) % 16;
@@ -259,9 +262,37 @@ static void edit(void)
         leave_requested = true;
     } else if (key_take_press(KEY_FN)) {
         item_save();
+        link_item_changed(item);
         timeout = MENU_TIMEOUT;
         item_next();
     }
+}
+
+/* For the serial link, with no menu open: read or store one item exactly as
+ * the menus do, with the same limits and the same side effects.            */
+uint16_t menu_read_item(uint8_t which)
+{
+    uint8_t keep = item;
+    uint16_t keep_value = value;
+    item = which;
+    item_load();
+    uint16_t v = value;
+    item = keep;
+    value = keep_value;
+    return v;
+}
+
+bool menu_store_item(uint8_t which, uint16_t v)
+{
+    uint8_t keep = item;
+    uint16_t keep_value = value;
+    item = which;
+    range_t r = item_range();
+    bool ok = v >= r.min && v <= r.max;
+    if (ok) { value = v; item_save(); }
+    item = keep;
+    value = keep_value;
+    return ok;
 }
 
 /* ---- Teach mode --------------------------------------------------------- */
@@ -309,7 +340,10 @@ void menu_open_shortcut(uint8_t key)
 {
     if (key == 2)              open_editor(EDIT_COFFEE_TEMP);
     if (key == KEY_STEAM_MENU) open_editor(EDIT_STEAM_TEMP);
-    if (key == 4)              open_editor(EDIT_PREBREW);
+    if (key == 4) {                     /* pre-brewing stays in the user menu */
+        if (FN4_SCALE) scale_toggle();
+        else           open_editor(EDIT_PREBREW);
+    }
 }
 
 void menu_open_after_hold(void)

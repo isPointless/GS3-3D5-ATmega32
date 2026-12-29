@@ -26,6 +26,7 @@ static uint8_t startup_timer = STARTUP_TIME;
 static bool factory_reset, clear_probe_lock;
 static bool probe_test_levels;
 static bool auto_on_done, auto_off_done;     /* act once per matching minute */
+uint8_t power_cause;
 
 machine_state_t machine_state(void) { return state; }
 bool machine_is_on(void)            { return state >= STATE_FILLING; }
@@ -134,6 +135,7 @@ void machine_startup(void)
     bool was_on = !STANDBY_AFTER_POWER_CUT && (stored == STATE_FILLING || stored == STATE_READY);
     state = stored > 0 && stored < 7 ? stored : STATE_STANDBY;
     if (KEEP_SETTINGS_COPY) stored_state_write(state);   /* adds the mark, see settings.c */
+    power_cause = POWER_AT_START;
     if (was_on && !alarm_active(ALARM_CORRUPT_DATA)) machine_power_on();
     else                                             machine_power_off();
 }
@@ -143,7 +145,7 @@ void machine_startup(void)
 static void check_auto_off(void)
 {
     bool now = schedule.off_hour == clock_now.hour && schedule.off_minute == clock_now.minute;
-    if (now && !auto_off_done) machine_power_off();
+    if (now && !auto_off_done) { power_cause = POWER_BY_SCHEDULE; machine_power_off(); }
     auto_off_done = now;
 }
 
@@ -151,7 +153,7 @@ static void check_auto_on(void)
 {
     bool now = schedule.on_hour == clock_now.hour && schedule.on_minute == clock_now.minute
             && schedule.closed_day != clock_now.weekday;
-    if (now && !auto_on_done) machine_power_on();
+    if (now && !auto_on_done) { power_cause = POWER_BY_SCHEDULE; machine_power_on(); }
     auto_on_done = now;
 }
 

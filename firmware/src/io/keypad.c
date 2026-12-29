@@ -16,6 +16,7 @@ enum { PRESSED = 4, TAKEN = 5, LONG_PRESS = 8 };
 
 static uint8_t count[KEY_COUNT];
 static uint8_t up_once;                 /* one bit per key */
+static uint8_t raw;                     /* last scan, 1 = down, for debugging */
 
 void keypad_poll(void)
 {
@@ -34,6 +35,7 @@ void keypad_poll(void)
     PORTC |= _BV(KEYS_GROUP1);
     PORTD |= _BV(KEY_BUFFER);
     DDRB = 0xFF;
+    raw = ~pins & ((1 << KEY_COUNT) - 1);
 
     for (uint8_t i = 0; i < KEY_COUNT; i++) {
         bool down = !(pins & (1 << i));
@@ -59,3 +61,4 @@ bool key_long(uint8_t key)      { return count[key - 1] >= LONG_PRESS; }
 bool key_up(uint8_t key)        { return count[key - 1] == 0; }
 bool key_unsure(uint8_t key)    { return count[key - 1] > 0 && count[key - 1] < PRESSED; }
 void key_mark_long(uint8_t key) { count[key - 1] = LONG_PRESS; }
+uint8_t keypad_raw(void)        { return raw; }

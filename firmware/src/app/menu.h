@@ -1,7 +1,7 @@
 /* menu.h - everything behind the FN key.
  *   FN + 2           coffee temperature
  *   FN + steam key   steam temperature       (KEY_STEAM_MENU in config.h)
- *   FN + 4           pre-brewing on/off and times
+ *   FN + 4           scale on/off (FN4_SCALE); pre-brewing is in the user menu
  *   FN + power key   switch off              (KEY_POWER in config.h)
  *   FN held 2.5 s    teach mode: pour a drink, stop it, dose is stored
  *     then FN        user menu: clock, automatic on/off, day off, temperatures,
@@ -53,6 +53,8 @@ typedef enum {
 #define PHONE_SPACE    '/'              /* phone: value before '0' */
 
 bool     menu_is_editing(void);
+uint16_t menu_read_item(uint8_t edit_item);             /* for the serial link */
+bool     menu_store_item(uint8_t edit_item, uint16_t value);   /* false: out of range */
 uint8_t  menu_name_position(void);
 uint8_t  menu_edit_item(void);
 uint16_t menu_edit_value(void);

@@ -18,6 +18,8 @@ enum {
     /* new, far away from the 1.16 data */
     EE_COPY     = 0x200,                /* address in the copy = this + original */
     EE_COPY_CHECK = 0x280,
+    EE_WEIGHTS    = 0x300,
+    EE_WEIGHTS_CHECK = EE_WEIGHTS + sizeof(weights_t),
     EE_PROBE_LOCK = 0x3F0
 };
 
@@ -25,6 +27,7 @@ settings_t settings;
 doses_t    doses;
 schedule_t schedule;
 counters_t counters;
+weights_t  weights;
 
 _Static_assert(sizeof(settings_t) == 91, "must match the 1.16 EEPROM layout");
 _Static_assert(sizeof(doses_t)    == 11, "must match the 1.16 EEPROM layout");
@@ -63,6 +66,7 @@ static uint8_t *eeprom_address(const void *field)
     IN(doses,    EE_DOSES);
     IN(schedule, EE_SCHEDULE);
     IN(counters, EE_COUNTERS);
+    IN(weights,  EE_WEIGHTS);
     #undef IN
     return 0;
 }
@@ -132,10 +136,31 @@ static void repair_from_copy(void)
         copy_bytes(0, EE_COPY, EE_SETTINGS, EE_COUNTERS - EE_SETTINGS);
 }
 
+/* The weights have no second copy: when damaged they are switched off, so
+ * every key simply stops at its volume.                                    */
+static uint8_t weights_check(void)
+{
+    uint8_t sum = 0x5A;
+    for (uint8_t i = 0; i < sizeof weights; i++) sum += ((uint8_t *)&weights)[i];
+    return sum;
+}
+
+static void weights_default(void)
+{
+    memset(&weights, 0, sizeof weights);
+    weights.scale_on       = 1;
+    weights.backup_percent = WEIGHT_BACKUP_PERCENT;
+}
+
 void settings_save_field(const void *field, uint8_t size)
 {
     uint8_t *address = eeprom_address(field);
     if (!address) return;
+    if ((uint16_t)(uintptr_t)address >= EE_WEIGHTS) {
+        eeprom_update_block(field, address, size);
+        eeprom_update_byte((uint8_t *)EE_WEIGHTS_CHECK, weights_check());
+        return;
+    }
     uint8_t first = (uint8_t)(uintptr_t)address;
     bool copy = KEEP_SETTINGS_COPY && copy_in_use && is_copied(first);
     bool good = copy && copy_is_good();
@@ -313,6 +338,18 @@ void settings_load(void)
         settings_save_field(&counters.total_b, sizeof counters.total_b);
     }
     copy_make_all();
+
+    /* Without the link there is no scale: the weights stay out of the EEPROM. */
+    if (!LINK_PROTOCOL) { weights_default(); return; }
+    eeprom_read_block(&weights, (void *)EE_WEIGHTS, sizeof weights);
+    bool good = eeprom_read_byte((uint8_t *)EE_WEIGHTS_CHECK) == weights_check()
+             && weights.scale_on <= 1 && weights.backup_percent >= 100 && weights.backup_percent <= 200;
+    for (uint8_t i = 0; i < 4; i++)
+        if (weights.weight[i] && (weights.weight[i] < WEIGHT_TEACH_MIN || weights.weight[i] > 1500)) good = false;
+    if (!good) {
+        weights_default();
+        settings_save_field(&weights, sizeof weights);
+    }
 }
 
 /* For the probe test, which runs without the other settings. */
@@ -358,4 +395,7 @@ void settings_factory_reset(void)
     memset(&counters, 0, sizeof counters);
     settings_save_field(&counters, sizeof counters);
     copy_make_all();
+
+    weights_default();
+    if (LINK_PROTOCOL) settings_save_field(&weights, sizeof weights);
 }

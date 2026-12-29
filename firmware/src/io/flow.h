@@ -16,4 +16,5 @@ uint8_t flow_watchdog(void);              /* 60 = pulse just seen, 0 = none for 
 
 void flow_add_estimate(uint8_t pulses);   /* tea water bypasses the meter   */
 uint16_t flow_take_total(void);           /* pulses since last call         */
+uint16_t flow_pulses(void);               /* since power-up, wraps          */
 #endif

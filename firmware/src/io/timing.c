@@ -3,6 +3,7 @@
  * Every 3 ms:  send relay and LED data to the shift registers.             */
 #include <avr/interrupt.h>
 #include <util/atomic.h>
+#include "config.h"
 #include "io/board.h"
 #include "io/timing.h"
 #include "io/flow.h"
@@ -43,7 +44,7 @@ ISR(BADISR_vect)
 {
     GICR   = 0;
     TIMSK  = _BV(TOIE0);
-    UCSRB  = _BV(RXEN) | _BV(TXEN);
+    UCSRB  = _BV(RXEN) | _BV(TXEN) | (LINK_PROTOCOL ? _BV(RXCIE) : 0);   /* sending restarts by itself */
     ADCSRA &= ~_BV(ADIE);
     EECR   &= ~_BV(EERIE);
     ACSR   = _BV(ACD);

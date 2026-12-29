@@ -5,6 +5,7 @@
 static volatile uint16_t target;
 static volatile uint16_t total;
 static volatile uint8_t watchdog;
+static volatile uint16_t all_pulses;     /* since power-up, wraps */
 
 void flow_sample(bool level)
 {
@@ -15,6 +16,7 @@ void flow_sample(bool level)
             watchdog = FLOW_WATCHDOG_TICKS;
         }
         total++;
+        all_pulses++;
     }
     previous = level;
 }
@@ -34,6 +36,13 @@ uint16_t flow_target(void)
     uint16_t t;
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { t = target; }
     return t;
+}
+
+uint16_t flow_pulses(void)
+{
+    uint16_t n;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { n = all_pulses; }
+    return n;
 }
 
 void flow_watchdog_restart(void) { watchdog = FLOW_WATCHDOG_TICKS; }

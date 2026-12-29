@@ -6,7 +6,7 @@ Readable C firmware for the Gicar 3D5 board (ATmega32, 11.0592 MHz) in a
 La Marzocco GS3 AV. It was written by studying firmware 1.16 (120 s version)
 and behaves the same way, except for the differences listed below.
 
-**Status: v0.2, tested in a simulator** (see [Tests](#tests)).
+**Status: v0.3, tested in a simulator** (see [Tests](#tests)).
 
 ## Build
     make        # new keypad: power on key 3
@@ -23,7 +23,7 @@ blocked on purpose (`tools/no_flash.py`).
 `make as116` also needs `src/io/temperature_table.h`, the temperature table of 1.16. That is
 original firmware data, so it is not in this repository.
 
-Size: about 25,900 of 32,768 bytes flash (79%), 494 of 2,048 bytes RAM (23%, plus stack).
+Size: about 31,500 of 32,768 bytes flash (96%), 912 of 2,048 bytes RAM (45%, plus about 100 of stack).
 
 ## Layout
     src/main.c      The loop: the order in which everything runs
@@ -42,12 +42,14 @@ Size: about 25,900 of 32,768 bytes flash (79%), 494 of 2,048 bytes RAM (23%, plu
 | `app/machine.*` | Start-up, standby/on, clock schedule |
 | `app/buttons.*` | What a key press means: single key, FN combination, stop |
 | `app/menu.*` | Teach mode, user menu, technician menu |
+| `app/notice.*` | What briefly takes over the display: notices, the NO SCALE question, module texts |
 | `vitals/water.*` | Tank check, automatic boiler filling |
 | `vitals/heating.*`, `vitals/pid.*` | When a heater may run, and how long |
 | `vitals/alarms.h` | All faults |
 | `core/brew.*`, `core/tea.*` | Shots, pre-brewing, cleaning, hot water |
 | `core/warmup.*` | Warm-up timer on the display (not in 1.16) |
 | `core/drain.*` | Steam boiler drain (not in 1.16) |
+| `core/scale.*` | Weight from a Bluetooth scale, through the IoT module (not in 1.16) |
 | `core/settings.*` | EEPROM, same addresses as 1.16, plus a second copy |
 | `core/statistics.*` | Counters, filter and service reminders |
 | `io/board.*` | Which chip pin is connected to what |
@@ -59,9 +61,9 @@ Size: about 25,900 of 32,768 bytes flash (79%), 494 of 2,048 bytes RAM (23%, plu
 | `io/outputs.*` | Pump, valves, heaters |
 | `io/rtc.*` | Clock chip |
 | `display/lcd.*`, `display/screen.*` | Driving the display, and what it says |
-| `display/texts.*` | All texts, in Italian, French and English |
+| `display/texts.*` | All texts, in Italian, French and English, listed in `texts.def` |
 | `display/leds.*` | Which key lights are lit |
-| `rs232/link.*` | RS232 echo before each drink, off by default |
+| `rs232/link.*` | CN8: the IoT module ([protocol](docs/link-protocol.md)), or the 1.16 echo |
 
 ## When may a heater run?
 All of these must be true (`vitals/heating.c`):
@@ -81,7 +83,8 @@ All of these must be true (`vitals/heating.c`):
 | FN | Continuous coffee | On release |
 | Any of 1 to 5 during a coffee, 6 during hot water | Stops it | At once |
 | FN + 1 | Cleaning | As soon as both are down |
-| FN + 2 / FN + 6 / FN + 4 | Coffee temperature / steam temperature / pre-brewing | same |
+| FN + 2 / FN + 6 | Coffee temperature / steam temperature | same |
+| FN + 4 | Scale on or off, see [IoT module and scale](#iot-module-and-scale). Pre-brewing is in the user menu | same |
 | FN + 3 | Off. During a drink it only stops the drink. In standby it does nothing | same |
 | FN held 2.5 s | Teach mode (machine on) | |
 | FN held 5 s | Technician menu (standby) | |
@@ -109,6 +112,10 @@ The box shows what the heater does right now, as the PID control switches it: `â
 `â–¡` off. No boxes: heating is blocked (no water confirmed yet, tank empty, fill time-out,
 a temperature probe fault). The clock shows `--:--` when it does not run.
 Alarms, the shot and the warm-up timer take turns with the lower line.
+
+During a shot with a live scale the lower line shows the weight in the cup: `Shot  23 s 18.4g`.
+Short messages on the lower line: `Stopped: volume` (3 s, see below), `Scale connect` and
+`Scale disconnect` (2 s). A key removes them sooner and still does its own job.
 
 ## Warming up
 - The key lights come on when the coffee boiler is within 1 C of its set temperature, and stay on
@@ -170,7 +177,8 @@ The lower line then shows what was stored, until the next drink:
 | `OK  165 ticks` | Dose stored: this many flowmeter pulses. The most is 1000, then the coffee stops |
 | `OK   12 s` | Hot water stored. It runs on time, not through the flowmeter |
 | `No flow: 0 ticks` | The flowmeter gave no pulses. The old dose stays |
-| `Not stored` | Stopped during pre-brewing. The old dose stays |
+| `OK  165t   36.2g` | With a live scale: dose and weight stored |
+| `Not stored` | Stopped during pre-brewing, or by the IoT module. The old dose stays |
 
 Water used during pre-brewing is not in the number, as in 1.16.
 
@@ -187,7 +195,8 @@ same as FN. For the phone number key 3 goes to the next digit. 60 s without a ke
 | Automatic on | time, or --:-- (key 1 at 00) for not used |
 | Automatic off | same. Each works without the other |
 | Stay off on | one day a week without automatic on. Only shown if automatic on is used |
-| Coffee and steam temperature, pre-brewing | same as FN + 2, FN + 6 and FN + 4 |
+| Coffee and steam temperature | same as FN + 2 and FN + 6 |
+| Pre-brewing | on/off and the times per key. Only here (1.16: also FN + 4) |
 | Service phone | 16 digits or spaces. Takes turns with "Service due" on the display |
 | Shot timer | ON shows the seconds during a shot |
 | Counters | total, keys 1 to 4, FN (continuous), hot water, drinks since the last service |
@@ -197,6 +206,34 @@ The counters can only be read here. They are kept in EEPROM, at the same address
 
 **Automatic on heats the machine with nobody there.** It fills first and all heater checks
 apply, but use it together with an automatic off time.
+
+## IoT module and scale
+A module on CN8 (for example an ESP32) can show what the machine does, switch it on and off,
+change the settings and the taught values, and show a text on the display. It can't start a
+drink: only the keys do that. Everything is described in [docs/link-protocol.md](docs/link-protocol.md).
+Without a module nothing changes.
+
+The module can also connect a Bluetooth scale. Then:
+- **Teach a key with the scale live** and at least 5 g in the cup: the key stores its volume and
+  the weight at the moment you stopped it. It becomes a **scale key**: later shots stop as soon
+  as that weight is passed, so the cup ends up the same. Taught without a scale, the key stores
+  only its volume and stops at the volume, as now.
+- **A scale key without a live scale** shows `NO SCALE,` / `CONTINUE?` and its light blinks.
+  The same key again: a shot on the taught volume. Another key: the question goes and that key
+  does its own job. Nothing within 10 s: the question goes.
+- **Scale lost during a shot:** it carries on to the taught volume.
+- **Backup:** a weight shot stops anyway at 120 % of the taught volume, for example when the cup
+  isn't on the scale. The display then shows `Stopped: volume`. The module can change the 120 %.
+- **FN + 4** switches the scale off and on (remembered). Off: scale keys run on their volume,
+  without the question.
+- On the machine a taught value only changes by teaching again. The module can read and change
+  them, the weights too.
+
+1.16 doesn't know the weights: teaching a key with 1.16 changes only its volume. Teach again
+with this firmware after that.
+
+Settings: `LINK_PROTOCOL`, `FN4_SCALE`, `WEIGHT_BACKUP_PERCENT`, `WEIGHT_BUMP`, `WEIGHT_TEACH_MIN`,
+`SCALE_TIMEOUT_MS`, `NO_SCALE_QUESTION_S` in `src/config.h`.
 
 ## Technician menu
 In standby, hold **FN for 5 s**. Key 1 = down, key 2 = up, key 3 = save (in the name: next
@@ -245,7 +282,7 @@ stays far from the limit in both cases.
 
 ## Differences from 1.16
 Added: boiler drain, separate PID values for the steam boiler, screens for the counters (1.16
-stores them, but no key combination was found that shows them).
+stores them, but no key combination was found that shows them), the IoT module with the scale.
 
 In teach mode and the user menu:
 - FN during a drink stops the drink. 1.16 opens the menu and lets the water run, with no key
@@ -260,6 +297,8 @@ Changed on purpose, each with a switch in `src/config.h`:
 - The key lights come on at the set coffee temperature, not 5 C below, followed by a warm-up timer
   on the display (`READY_WITHIN`, `WARMUP_TIMER_S`).
 - FN is held half as long for the menus (`TEACH_HOLD`, `TECH_MENU_HOLD`).
+- FN + 4 switches the scale on and off instead of opening pre-brewing, which stays in the user
+  menu (`FN4_SCALE`).
 - Each boiler uses its own PID values (`SEPARATE_PID_GAINS`). The 1.16 menu always stored
   the same values for both, so nothing changes until you set them apart.
 - Always in standby after a power cut (`STANDBY_AFTER_POWER_CUT`). A plug timer can no
@@ -330,7 +369,10 @@ differences off) and set `WORK` to a folder that holds `bench`, `v116.bin`, `v11
 `WORK=/path python3 test/compare.py old onoff tea`.
 
 ### Results for this build
-- `make test`: 67 of 67 passed.
+- `make test`: 79 of 79 passed.
+- v0.3 (IoT module, scale): the comparison was run again on 20 old-keypad scenarios and 17 on the
+  new keypad (5 fixed, 12 random). Same results as v0.2: 20 of 20, and the same 13 of 17.
+  The protocol itself was tested with a simulated module: [docs/link-protocol.md](docs/link-protocol.md).
 - 83 runs against 1.16, 88 minutes of machine time per firmware (37 fixed scenarios on the
   old keypad, 6 fixed and 40 random on the new one): 67 match within 0.2 s, with the same
   stored data. The other 16 are explained in `test/results.txt`: deliberate differences,
