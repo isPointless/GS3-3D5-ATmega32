@@ -1,4 +1,5 @@
-/* Calls the original PID routine (flash 0x6BDA) and the C version with the same random sequences. */
+/* Calls the original PID routine (flash 0x6BDA) and the C version with the same random sequences.
+ * usage: pidtest your-1.16.bin   (build: ./build.sh)                                          */
 #include <simavr/sim_avr.h>
 #include <simavr/sim_core.h>
 #include <stdio.h>
@@ -6,8 +7,8 @@
 #include <stdlib.h>
 #include <stdint.h>
 #define PROGMEM
-#include "../src/vitals/pid.h"
-#include "../src/core/settings.h"
+#include "../../src/vitals/pid.h"
+#include "../../src/core/settings.h"
 settings_t settings;
 static avr_t*a;
 #define D a->data

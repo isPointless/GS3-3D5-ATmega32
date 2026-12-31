@@ -362,15 +362,18 @@ Rule: a short disturbance never stops the machine.
 | Power cut | | Standby | Switch on (`STANDBY_AFTER_POWER_CUT`) |
 
 ## Tests
-`test/bench.c` is a virtual board that only looks at the chip's pins.
-`test/compare.py` runs 1.16 and this firmware with the same inputs and compares
-all outputs every 10 ms. `test/pidtest.c` compares the PID maths directly.
 `make test` checks what 1.16 does not have (drain, probe lock, power cut, FN tap, user menu,
 damaged EEPROM, PT1000 formula) on this computer.
-`test/stress.c` overloads either firmware and breaks its hardware, and reports every broken
-safety rule: `stress firmware.bin new|old kind seed eeprom.ee`. Results: `test/stress-results.txt`.
 
-The comparison needs simavr and your own 1.16 file. Build with `make as116` (all deliberate
+`make sim` builds the simulator tests in [test/sim](test/sim) (GPL-3.0, because they use simavr):
+- `bench` is a virtual board that only looks at the chip's pins. Its `link`, `limits` and `lib`
+  scenarios put a pretend IoT module on CN8.
+- `stress` overloads either firmware and breaks its hardware, and reports every broken
+  safety rule: `stress firmware.bin new|old kind seed eeprom.ee`. Results: `test/stress-results.txt`.
+- `pidtest` compares the PID maths with 1.16 directly: `pidtest your-1.16.bin`.
+
+`test/compare.py` runs 1.16 and this firmware on the bench with the same inputs and compares
+all outputs every 10 ms. It needs your own 1.16 file. Build with `make as116` (all deliberate
 differences off) and set `WORK` to a folder that holds `bench`, `v116.bin`, `v116swap.bin`
 (key 3 version), `old.bin`, `new.bin` and `run/preset.A.ee`. Then for example
 `WORK=/path python3 test/compare.py old onoff tea`.
@@ -379,7 +382,8 @@ differences off) and set `WORK` to a folder that holds `bench`, `v116.bin`, `v11
 - `make test`: 80 of 80 passed.
 - v0.3 (IoT module, scale): the comparison was run again on 20 old-keypad scenarios and 17 on the
   new keypad (5 fixed, 12 random). Same results as v0.2: 20 of 20, and the same 13 of 17.
-  The protocol itself was tested with a simulated module: [docs/link-protocol.md](docs/link-protocol.md).
+  The protocol itself was tested with a simulated module (`bench` scenarios `link`, `limits`, `lib`):
+  [docs/link-protocol.md](docs/link-protocol.md).
 - 83 runs against 1.16, 88 minutes of machine time per firmware (37 fixed scenarios on the
   old keypad, 6 fixed and 40 random on the new one): 67 match within 0.2 s, with the same
   stored data. The other 16 are explained in `test/results.txt`: deliberate differences,

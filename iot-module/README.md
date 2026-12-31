@@ -117,8 +117,9 @@ The machine's automatic on and off times follow this clock.
 
 The library was also run against the real machine firmware in the simulator used for the
 firmware tests (simavr): switching on, all 46 settings read, settings changed and refused, the
-clock set, a weight shot stopped at 36.3 g, a text on the display, switching off. That harness
-is not in this repository yet.
+clock set, a weight shot stopped at 36.3 g, a text on the display, switching off. To run it
+again: `make sim` in `firmware/`, then the bench scenario `lib` (see
+[firmware/test/sim](../firmware/test/sim/README.md)).
 
 Not tested yet: a real ESP32, a real scale, the web page in a browser, Improv with a real browser.
 

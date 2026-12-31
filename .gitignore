@@ -14,3 +14,11 @@ build/
 .vscode/
 .DS_Store
 __pycache__/
+
+# Simulator: simavr is fetched by firmware/test/sim/build.sh
+/firmware/test/sim/simavr/
+/firmware/test/sim/obj/
+/firmware/test/sim/inc/
+/firmware/test/sim/bench
+/firmware/test/sim/stress
+/firmware/test/sim/pidtest

@@ -218,4 +218,5 @@ This is a hobby project. It is not made, approved or supported by La Marzocco or
 
 License: [MIT](LICENSE). Exceptions: `programmer/src/main.cpp` is the ArduinoISP example by Randall Bohn
 (BSD license), and the IoT module firmware in `iot-module` is GPL-3.0, because it uses a GPL-3.0
-library (its protocol library `iot-module/lib/gs3link` is MIT).
+library (its protocol library `iot-module/lib/gs3link` is MIT). The simulator tests in
+`firmware/test/sim` are GPL-3.0 too, because they are built with simavr.

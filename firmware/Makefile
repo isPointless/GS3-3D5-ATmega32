@@ -2,6 +2,7 @@
 # make old        -> original keypad (power on key 6)
 # make as116      -> all differences from 1.16 off, for the comparison test
 # make test       -> drain, power cut and FN tests, on this computer
+# make sim        -> the virtual board (test/sim), and .bin files of both builds for it
 MCU     = atmega32
 F_CPU   = 11059200UL
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -std=gnu11 -Os -Wall -Wextra \
@@ -32,6 +33,10 @@ build/gs3core_power-key6.elf: $(SRC) $(HDR) Makefile
 %.hex: %.elf
 	avr-objcopy -O ihex -R .eeprom $< $@
 	avr-size $<
+%.bin: %.elf
+	avr-objcopy -O binary -R .eeprom $< $@
+sim: build/gs3core_power-key3.bin build/gs3core_power-key6.bin
+	sh test/sim/build.sh
 # All deliberate differences switched off, for test/compare.py
 AS116 = -DBOILER_DRAIN=0 -DSEPARATE_PID_GAINS=0 -DSTANDBY_AFTER_POWER_CUT=0 -DIGNORE_EARLY_FN_TAP=0 -DPT1000_FORMULA=0 -DCHECK_CLOCK_RUNS=0 \
         -DCHECK_ALL_SETTINGS=0 -DPREBREW_STOP_STOPS_PUMP=0 -DIGNORE_ZERO_DOSE=0 -DKEEP_SETTINGS_COPY=0 -DREQUIRE_RS232_ECHO=1 \
@@ -49,5 +54,5 @@ test:
 	build/control_test
 clean:
 	rm -rf build
-.PHONY: all old as116 test clean
+.PHONY: all old as116 test sim clean
 .PRECIOUS: %.elf
